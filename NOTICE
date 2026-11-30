@@ -1,0 +1,7 @@
+MI210 Long Context Kernels
+
+This distribution includes experimental integration patches for SGLang
+(https://github.com/sgl-project/sglang), which is licensed under the Apache
+License, Version 2.0. Upstream attribution in the published source and
+patch context is retained. The wide MI210 kernels and capture-lifetime
+fixes are contributed as part of this project.

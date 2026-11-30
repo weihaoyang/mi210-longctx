@@ -1,0 +1,40 @@
+--- a/python/sglang/srt/layers/attention/linear/gdn_backend.py
++++ b/python/sglang/srt/layers/attention/linear/gdn_backend.py
+@@ -400,6 +400,9 @@
+             and self.topk == 2
+             and type(self.kernel_dispatcher.decode_kernel) is TritonGDNKernel
+         )
++        self._gfx90a_tree_widths = (
++            (4, 6, 7) if os.getenv("SGLANG_GFX90A_TREE_HEAD_BANDS") == "1" else (4,)
++        )
+         self._gfx90a_tree_verify_logged = False
+         self._gfx90a_packed_verify_logged = False
+         # Sized past the pool for attn_tp-padded warmup/MLP-sync batches (see helper).
+@@ -615,7 +618,7 @@
+             ordered_tree_conv = (
+                 self.use_gfx90a_tree_verify
+                 and batch_size == 1
+-                and draft_token_num == 4
++                and draft_token_num in self._gfx90a_tree_widths
+                 and retrieve_next_token is not None
+             )
+             conv_kwargs = {"ordered_tree_accumulation": True} if ordered_tree_conv else {}
+@@ -636,7 +639,7 @@
+             mixed_qkv = mixed_qkv_processed.transpose(1, 2).view(seq_len, -1)
+             if (
+                 ((self.use_gfx90a_packed_verify and retrieve_parent_token is None)
+-                 or (self.use_gfx90a_tree_verify and batch_size == 1 and draft_token_num == 4
++                 or (self.use_gfx90a_tree_verify and batch_size == 1 and draft_token_num in self._gfx90a_tree_widths
+                      and retrieve_parent_token is not None
+                      and retrieve_parent_token.is_contiguous()))
+                 and forward_batch.spec_info.ragged_verify_layout is None
+@@ -658,7 +661,8 @@
+                     from sglang.kernels.ops.attention.fla.gfx90a_tree_gdn_verify import verify as tree_verify
+ 
+                     if not self._gfx90a_tree_verify_logged:
+-                        rank0_log("gfx90a packed four-node tree GDN dispatched")
++                        rank0_log("gfx90a packed four-node tree GDN dispatched" if draft_token_num == 4
++                                  else f"gfx90a ordered {draft_token_num}-node tree GDN dispatched")
+                         self._gfx90a_tree_verify_logged = True
+                     return tree_verify(
+                         mixed_qkv, a, b, layer.A_log, layer.dt_bias, ssm_states,

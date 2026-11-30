@@ -1,0 +1,18 @@
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -141,6 +141,7 @@
+     out_cache_loc_full_physical: Optional[torch.Tensor] = None
+     gfx90a_verify_metadata: Optional[SharedVerifyMetadata] = None
+     gfx90a_tree_verify_metadata: Optional[tuple] = None
++    gfx90a_wide_tree_verify_metadata: Optional[tuple] = None
+ 
+ 
+ class TritonAttnBackend(AttentionBackend):
+@@ -764,6 +765,7 @@
+             # Drop warmup tensors so the first layer records dynamic preparation.
+             self.forward_metadata.gfx90a_verify_metadata = None
+             self.forward_metadata.gfx90a_tree_verify_metadata = None
++            self.forward_metadata.gfx90a_wide_tree_verify_metadata = None
+ 
+     def _fill_cuda_graph_swa_out_cache_loc(
+         self, forward_batch: ForwardBatch

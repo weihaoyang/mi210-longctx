@@ -1,0 +1,16 @@
+[
+  {
+    "rank": 0,
+    "old_wrong_fp16": 21501,
+    "fixed_wrong_fp16": 0,
+    "capture_length": 1,
+    "replay_length": 254979
+  },
+  {
+    "rank": 1,
+    "old_wrong_fp16": 21503,
+    "fixed_wrong_fp16": 0,
+    "capture_length": 1,
+    "replay_length": 254979
+  }
+]
