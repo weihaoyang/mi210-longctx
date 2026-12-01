@@ -1,0 +1,571 @@
+{
+  "workload": "Eight distinct short user messages from the real project conversation",
+  "execution": "Isolated Qwen3.8 27B Huihui AWQ, SGLang, TP2 on two AMD MI210, FP8 KV",
+  "request_options": {
+    "force_output_length_tokens": 256,
+    "temperature": 0,
+    "top_logprobs": 5
+  },
+  "kv_pool_tokens": 2016512,
+  "comparison_pairs": 32,
+  "matching_pairs_by_field": {
+    "output_ids": 5,
+    "logprobs": 0,
+    "top5": 0,
+    "prompt_tokens": 32,
+    "tokens": 32,
+    "cached_tokens": 32
+  },
+  "before": [
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        3.2053,
+        3.2044,
+        3.204,
+        3.2049,
+        3.2042,
+        2.9856,
+        3.204,
+        3.206
+      ],
+      "decode_tokens_per_second": [
+        8.667,
+        9.5887,
+        8.667,
+        8.5717,
+        8.6679,
+        9.72,
+        10.5003,
+        9.4863
+      ],
+      "overlap_seconds": 24.2848,
+      "overlap_decode_tokens_per_second": [
+        8.6474,
+        9.5945,
+        8.3592,
+        8.6062,
+        8.9768,
+        9.718,
+        10.5004,
+        9.5945
+      ],
+      "median_spec_accept_length": 2.6312
+    },
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        1.1896,
+        1.1887,
+        1.1897,
+        1.1895,
+        1.1889,
+        1.1066,
+        1.1904,
+        1.1895
+      ],
+      "decode_tokens_per_second": [
+        8.6043,
+        9.6088,
+        8.6865,
+        8.6046,
+        8.7708,
+        9.9,
+        10.6528,
+        9.7141
+      ],
+      "overlap_seconds": 23.9367,
+      "overlap_decode_tokens_per_second": [
+        8.4389,
+        9.6505,
+        8.3554,
+        8.7314,
+        8.6896,
+        9.9847,
+        10.6531,
+        9.9847
+      ],
+      "median_spec_accept_length": 2.6586
+    },
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        0.6037,
+        0.6034,
+        0.6027,
+        0.6036,
+        0.6033,
+        0.6027,
+        0.6025,
+        0.6037
+      ],
+      "decode_tokens_per_second": [
+        8.6702,
+        9.5887,
+        8.5154,
+        8.3991,
+        8.7545,
+        9.8021,
+        10.6292,
+        9.6942
+      ],
+      "overlap_seconds": 23.9904,
+      "overlap_decode_tokens_per_second": [
+        8.5868,
+        9.7122,
+        8.1699,
+        8.3367,
+        8.6701,
+        9.9623,
+        10.6292,
+        9.9623
+      ],
+      "median_spec_accept_length": 2.6586
+    },
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        0.3884,
+        0.3874,
+        0.388,
+        0.3879,
+        0.3871,
+        0.3882,
+        0.3868,
+        0.387
+      ],
+      "decode_tokens_per_second": [
+        8.781,
+        9.6219,
+        8.6205,
+        8.621,
+        8.7805,
+        9.8364,
+        10.6698,
+        9.727
+      ],
+      "overlap_seconds": 23.8992,
+      "overlap_decode_tokens_per_second": [
+        8.6195,
+        9.7493,
+        8.4522,
+        8.7451,
+        8.7032,
+        10.0003,
+        10.6698,
+        10.0003
+      ],
+      "median_spec_accept_length": 2.6586
+    }
+  ],
+  "after": [
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        18.8673,
+        18.8664,
+        18.8671,
+        18.8675,
+        18.8688,
+        17.4944,
+        18.8672,
+        18.8669
+      ],
+      "decode_tokens_per_second": [
+        22.9845,
+        21.0499,
+        20.6214,
+        24.1283,
+        22.3831,
+        26.0372,
+        30.2602,
+        29.3457
+      ],
+      "overlap_seconds": 8.4193,
+      "overlap_decode_tokens_per_second": [
+        26.4867,
+        25.8928,
+        24.7051,
+        26.7243,
+        26.843,
+        30.2875,
+        30.1687,
+        29.6936
+      ],
+      "median_spec_accept_length": 2.5729
+    },
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        0.8231,
+        0.8229,
+        0.8219,
+        0.8232,
+        0.8218,
+        0.8502,
+        0.8505,
+        0.8221
+      ],
+      "decode_tokens_per_second": [
+        23.4195,
+        21.4739,
+        22.9401,
+        22.0661,
+        23.4085,
+        29.7527,
+        30.0632,
+        29.9812
+      ],
+      "overlap_seconds": 8.4752,
+      "overlap_decode_tokens_per_second": [
+        26.312,
+        25.1321,
+        25.604,
+        25.958,
+        26.312,
+        29.3797,
+        29.9697,
+        30.0877
+      ],
+      "median_spec_accept_length": 2.56
+    },
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        0.9567,
+        0.9573,
+        0.9573,
+        0.9568,
+        0.8913,
+        0.9579,
+        0.9573,
+        0.9564
+      ],
+      "decode_tokens_per_second": [
+        22.3422,
+        20.3834,
+        20.0332,
+        22.7898,
+        23.1245,
+        28.6467,
+        30.5649,
+        29.4104
+      ],
+      "overlap_seconds": 8.3425,
+      "overlap_decode_tokens_per_second": [
+        25.8915,
+        25.5319,
+        24.8127,
+        26.8504,
+        26.7305,
+        29.6074,
+        30.5663,
+        30.0868
+      ],
+      "median_spec_accept_length": 2.5729
+    },
+    {
+      "input_tokens": [
+        61,
+        64,
+        60,
+        59,
+        69,
+        70,
+        62,
+        58
+      ],
+      "cached_tokens": [
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0
+      ],
+      "output_tokens_per_request": [
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256,
+        256
+      ],
+      "ttft_seconds": [
+        0.7504,
+        0.7512,
+        0.7505,
+        0.75,
+        0.7511,
+        0.7512,
+        0.751,
+        0.7001
+      ],
+      "decode_tokens_per_second": [
+        23.7165,
+        20.6859,
+        21.1158,
+        22.3358,
+        23.7299,
+        29.6714,
+        27.8874,
+        29.514
+      ],
+      "overlap_seconds": 8.5872,
+      "overlap_decode_tokens_per_second": [
+        26.3181,
+        24.8043,
+        24.9207,
+        25.9688,
+        26.551,
+        29.2294,
+        28.9965,
+        29.6952
+      ],
+      "median_spec_accept_length": 2.56
+    }
+  ],
+  "near_255k_acceptance_covered": false,
+  "before_cold_to_repeat_matches": [
+    {
+      "output_ids": 4,
+      "logprobs": 0,
+      "top5": 0
+    },
+    {
+      "output_ids": 2,
+      "logprobs": 0,
+      "top5": 0
+    },
+    {
+      "output_ids": 2,
+      "logprobs": 0,
+      "top5": 0
+    }
+  ],
+  "after_cold_to_repeat_matches": [
+    {
+      "output_ids": 2,
+      "logprobs": 0,
+      "top5": 0
+    },
+    {
+      "output_ids": 1,
+      "logprobs": 0,
+      "top5": 0
+    },
+    {
+      "output_ids": 2,
+      "logprobs": 0,
+      "top5": 0
+    }
+  ],
+  "output_parity_passed": false
+}

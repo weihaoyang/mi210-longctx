@@ -50,3 +50,5 @@ python -m mi210_longctx.dialogue_speed \
 在双 MI210 隔离服务用一条真实短对话回放。输入 283 token，每轮输出 256 token。对照配置首次首 token 为 10.11 s、解码 34.47 token/s。命中 256 个前缀 token 时，三轮解码中位 57.61 token/s，首 token 为 0.37–0.44 s。优化版冷预填充原先卡在通用 KV 写入。切换到精确 FP8 写入后，冷首 token 2.89 s，解码 127.02 token/s。三次复跑分别为 51.72、131.77 和 131.83 token/s。首轮复跑中途出现约 3 秒长尾。此次对话尚未覆盖近满窗。汇总见 [real-dialogue-single.json](results/real-dialogue-single.json)。
 
 另一次带输出校验的对照覆盖同一个冷请求和三次热回放。两版的 token ID、logprob、top-5 逐项一致，优化版热回放为 126.67–127.38 token/s。客户端可用 `--verify-output` 在相同服务协议下生成这些字段的哈希。对外的汇总仅记录对照结果和时延。
+
+双卡另用八条真实短消息回放。每路输入 58–70 token，固定输出 256 token 并返回 top-5。四轮共同解码期间，每路由对照的 8.17–10.67 提升到 24.71–30.57 token/s。优化版冷首 token 为 17.49–18.87 s，对照为 2.99–3.21 s。32 组配对中，5 组 token ID 匹配，logprob 和 top-5 均未通过逐位对照。两版各自重复也有输出变化，观察到预填充分组会改变。数据见 [real-dialogue-eight.json](results/real-dialogue-eight.json)。近 255K 的速度与精度仍待实际长请求验证。
