@@ -1,14 +1,16 @@
 """Measure received tokens from SGLang's streaming /generate endpoint."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
 from statistics import median
+from threading import Barrier
 from time import monotonic
 from urllib.request import Request, urlopen
 
 
-def stream(base_url, input_ids, limit, timeout, *, verify_output=False):
+def stream(base_url, input_ids, limit, timeout, *, verify_output=False, frame_times=None):
     payload = {
         "input_ids": input_ids,
         "sampling_params": {"temperature": 0, "max_new_tokens": limit},
@@ -62,6 +64,8 @@ def stream(base_url, input_ids, limit, timeout, *, verify_output=False):
             if first is None:
                 first, first_count = received, total
             count, last = total, received
+            if frame_times is not None:
+                frame_times.append((received, total))
             frames += 1
     if completion is None or first is None or completion["prompt_tokens"] != len(input_ids):
         raise ValueError("Missing completion or the server reported a different input length")
@@ -89,25 +93,40 @@ def stream(base_url, input_ids, limit, timeout, *, verify_output=False):
     }
 
 
-def measure(base_url, model, archive, limit, repeats, timeout, *, verify_output=False):
-    from transformers import AutoTokenizer
+def token_inputs(model, records, min_input_tokens):
+    tokenizer = None
+    if any(record.get("input_ids") is None for record in records):
+        from transformers import AutoTokenizer
 
-    record = json.loads(Path(archive).read_text(encoding="utf-8-sig"))
-    ids = record.get("input_ids")
-    if ids is None:
         tokenizer = AutoTokenizer.from_pretrained(model, local_files_only=True, trust_remote_code=False)
-        ids = tokenizer.apply_chat_template(
-            record["messages"], tokenize=True, add_generation_prompt=True, return_dict=False,
-            **record.get("chat_template_kwargs", {}),
-        )
-    if not ids or any(type(i) is not int or i < 0 for i in ids):
-        raise ValueError("Archive must provide a conversation or valid token IDs")
+    inputs = []
+    for record in records:
+        ids = record.get("input_ids")
+        if ids is None:
+            options = {**record.get("chat_template_kwargs", {}), "tokenize": True,
+                       "add_generation_prompt": True, "return_dict": False}
+            ids = tokenizer.apply_chat_template(record["messages"], **options)
+        if not isinstance(ids, list) or any(type(i) is not int or i < 0 for i in ids):
+            raise ValueError("Archive must provide a conversation or valid token IDs")
+        if len(ids) < min_input_tokens:
+            raise ValueError(f"Archive input has {len(ids)} tokens, below the requested {min_input_tokens}")
+        inputs.append(ids)
+    return inputs
+
+
+def input_digest(ids):
+    return sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest()
+
+
+def measure(base_url, model, archive, limit, repeats, timeout, *, verify_output=False, min_input_tokens=1):
+    record = json.loads(Path(archive).read_text(encoding="utf-8-sig"))
+    ids, = token_inputs(model, [record], min_input_tokens)
     rows = []
     for index in range(repeats + 1):
         row = stream(base_url, ids, limit, timeout, verify_output=verify_output)
         rows.append(dict(repetition=index, **row))
     return {
-        "input_sha256": sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest(),
+        "input_sha256": input_digest(ids),
         "prompt_tokens": len(ids),
         "max_new_tokens": limit,
         "cold": rows[0],
@@ -116,21 +135,86 @@ def measure(base_url, model, archive, limit, repeats, timeout, *, verify_output=
     }
 
 
+def overlap_rates(frames_by_request):
+    start = max(frames[0][0] for frames in frames_by_request)
+    end = min(frames[-1][0] for frames in frames_by_request)
+    if end <= start:
+        return 0, []
+    seconds = end - start
+    rates = []
+    for frames in frames_by_request:
+        initial = max((count for timestamp, count in frames if timestamp <= start), default=0)
+        final = max((count for timestamp, count in frames if timestamp <= end), default=0)
+        rates.append((final - initial) / seconds)
+    return seconds, rates
+
+
+def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *,
+                  verify_output=False, min_input_tokens=1):
+    source = Path(archive).read_text(encoding="utf-8-sig")
+    try:
+        records = json.loads(source)
+    except json.JSONDecodeError:
+        records = [json.loads(line) for line in source.splitlines() if line.strip()]
+    if isinstance(records, dict):
+        records = records.get("requests")
+    if not isinstance(records, list) or len(records) != parallel:
+        raise ValueError("Supply exactly one archive record per concurrent request")
+    inputs = token_inputs(model, records, min_input_tokens)
+    digests = [input_digest(ids) for ids in inputs]
+    if len(set(digests)) != parallel:
+        raise ValueError("Each concurrent request must have distinct input token IDs")
+
+    ready = Barrier(parallel)
+
+    def run(ids):
+        frames = []
+        ready.wait()
+        row = stream(base_url, ids, limit, timeout, verify_output=verify_output, frame_times=frames)
+        return row, frames
+
+    phases = []
+    with ThreadPoolExecutor(max_workers=parallel) as workers:
+        for index in range(repeats + 1):
+            reports, frames = zip(*workers.map(run, inputs), strict=True)
+            seconds, rates = overlap_rates(frames)
+            phases.append({
+                "repetition": index,
+                "requests": list(reports),
+                "overlap_seconds": seconds,
+                "overlap_decode_tokens_per_second": rates,
+            })
+    return {
+        "parallel": parallel,
+        "input_sha256": digests,
+        "max_new_tokens": limit,
+        "cold": phases[0],
+        "replays": phases[1:],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--model", required=True, help="Local tokenizer directory")
-    parser.add_argument("--archive", required=True, help="Private JSON with messages or input_ids")
+    parser.add_argument("--archive", required=True, help="Private conversations or input IDs in JSON or JSONL")
     parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--parallel", type=int, default=1)
+    parser.add_argument("--min-input-tokens", type=int, default=1)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--timeout", type=float, default=900)
     parser.add_argument("--verify-output", action="store_true", help="Hash token IDs, logprobs and top-5")
     args = parser.parse_args()
-    if min(args.max_new_tokens, args.repeats, args.timeout) <= 0:
-        parser.error("Token limit, repeats, and timeout must be positive")
-    print(json.dumps(measure(args.base_url, args.model, args.archive, args.max_new_tokens,
-                             args.repeats, args.timeout, verify_output=args.verify_output),
-                     indent=2, ensure_ascii=False))
+    if min(args.max_new_tokens, args.parallel, args.min_input_tokens, args.repeats, args.timeout) <= 0:
+        parser.error("Token limits, parallel requests, repeats, and timeout must be positive")
+    options = {"verify_output": args.verify_output, "min_input_tokens": args.min_input_tokens}
+    destination = (args.base_url, args.model, args.archive)
+    settings = (args.max_new_tokens, args.repeats, args.timeout)
+    if args.parallel == 1:
+        report = measure(*destination, *settings, **options)
+    else:
+        report = measure_batch(*destination, args.parallel, *settings, **options)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
