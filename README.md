@@ -47,6 +47,8 @@ python -m mi210_longctx.dialogue_speed \
 
 八路回放使用 `--parallel 8 --min-input-tokens 250000`，归档需恰好包含八条独立记录。支持 JSON 数组、带 `requests` 数组的 JSON 和逐行 JSON。每轮同时发出八个请求，只在八路均已收到首帧且都尚未结束的时间段内计算各路速率。若八路解码没有重叠，报告的重叠时间为零，重叠速率为空。
 
+用 `--atomic-admission` 可让同一批独立输入通过一个 HTTP 请求入队，诊断预填充分组对输出和吞吐的影响。报告标出入队方式。两个模式都可配合 `--verify-output`，线上独立 HTTP 并发测量使用默认模式。
+
 在双 MI210 隔离服务用一条真实短对话回放。输入 283 token，每轮输出 256 token。对照配置首次首 token 为 10.11 s、解码 34.47 token/s。命中 256 个前缀 token 时，三轮解码中位 57.61 token/s，首 token 为 0.37–0.44 s。优化版冷预填充原先卡在通用 KV 写入。切换到精确 FP8 写入后，冷首 token 2.89 s，解码 127.02 token/s。三次复跑分别为 51.72、131.77 和 131.83 token/s。首轮复跑中途出现约 3 秒长尾。此次对话尚未覆盖近满窗。汇总见 [real-dialogue-single.json](results/real-dialogue-single.json)。
 
 另一次带输出校验的对照覆盖同一个冷请求和三次热回放。两版的 token ID、logprob、top-5 逐项一致，优化版热回放为 126.67–127.38 token/s。客户端可用 `--verify-output` 在相同服务协议下生成这些字段的哈希。对外的汇总仅记录对照结果和时延。
