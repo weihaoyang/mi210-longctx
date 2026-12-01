@@ -30,10 +30,43 @@
       "median_decode_tokens_per_second": 57.6107
     }
   },
-  "optimized": {
+  "near_full_window_acceptance": false,
+  "optimized_before_prefill_fix": {
     "replay_completion": "timed out during SSE receive",
     "socket_timeout_seconds": 120,
     "complete_throughput_receipt": false
   },
-  "near_full_window_acceptance": false
+  "optimized_after_prefill_fix": {
+    "cold": {
+      "cached_tokens": 0,
+      "ttft_s": 2.8904,
+      "decode_tokens_per_second": 127.0239,
+      "request_tokens_per_second": 52.2668
+    },
+    "replays": {
+      "cached_tokens": 256,
+      "ttft_s": [
+        0.4002,
+        0.3405,
+        0.3415
+      ],
+      "decode_tokens_per_second": [
+        51.7239,
+        131.7702,
+        131.8333
+      ],
+      "median_decode_tokens_per_second": 131.7702
+    },
+    "first_replay_extra_midstream_gap_s_approx": 3.0,
+    "prefill_store": {
+      "bit_exact_groups": 12,
+      "checked_tensors": 30,
+      "input_rows": [
+        9,
+        283,
+        4096
+      ],
+      "packed_key_and_folded_value_checked": true
+    }
+  }
 }

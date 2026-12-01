@@ -45,4 +45,4 @@ python -m mi210_longctx.dialogue_speed \
 
 客户端报告首次出 token 的延迟，以及首帧和末帧之间的实际输出 token/s。首帧可能返回多个 token，速率计算会扣除首帧已返回的 token。首轮与随后三轮分开报告，每轮保留输入、缓存与输出 token 数。生成正常遵守 EOS。请以实际缓存命中数区分热回放和冷请求。近满窗验收要求记录实际输入长度。
 
-在双 MI210 隔离服务用一条真实短对话回放。输入 283 token，每轮输出 256 token。对照配置首次首 token 为 10.11 s、解码 34.47 token/s。命中 256 个前缀 token 时，三轮解码中位 57.61 token/s，首 token 为 0.37–0.44 s。最新优化候选的流式读取超时。此次对话尚未覆盖近满窗。汇总见 [real-dialogue-single.json](results/real-dialogue-single.json)。
+在双 MI210 隔离服务用一条真实短对话回放。输入 283 token，每轮输出 256 token。对照配置首次首 token 为 10.11 s、解码 34.47 token/s。命中 256 个前缀 token 时，三轮解码中位 57.61 token/s，首 token 为 0.37–0.44 s。优化版冷预填充原先卡在通用 KV 写入。切换到精确 FP8 写入后，冷首 token 2.89 s，解码 127.02 token/s。三次复跑分别为 51.72、131.77 和 131.83 token/s。首轮复跑中途出现约 3 秒长尾。此次对话尚未覆盖近满窗。汇总见 [real-dialogue-single.json](results/real-dialogue-single.json)。

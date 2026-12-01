@@ -1,0 +1,15 @@
+--- a/python/sglang/srt/mem_cache/memory_pool.py
++++ b/python/sglang/srt/mem_cache/memory_pool.py
+@@ -2406,3 +2406,5 @@
+             and k_scale is None and v_scale is None and dcp_kv_mask is None
+-            and 0 < loc.numel() <= 8
++            and 0 < loc.numel() <= (
++                4096 if os.getenv("MI210_GFX90A_PREFILL_FP8_STORE") == "1" else 8
++            )
+             and loc.ndim == 1 and loc.is_contiguous()
+@@ -2430,2 +2432,5 @@
+                     self._logged_gfx90a_fp8_store = True
++                if loc.numel() > 8 and not getattr(self, "_logged_gfx90a_prefill_store", False):
++                    logger.info("gfx90a exact FP8 prefill store dispatched")
++                    self._logged_gfx90a_prefill_store = True
+                 return
