@@ -1,0 +1,41 @@
+--- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
++++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
+@@ -69,6 +69,10 @@
+         self._IS_CAPTURING = False
+         self.gfx90a_fp16_graph_only = gfx90a_fp16_graph_only
+         self._gfx90a_fp16_capture_logged = False
++        self._gfx90a_batched_verify = (
++            gfx90a_fp16_graph_only and os.getenv("SGLANG_GFX90A_BATCH_VERIFY_TP2_AR") == "1"
++        )
++        self._gfx90a_batched_capture_logged = False
+         self.disabled = True  # This can be modified in-place by context manager in piecewise cuda graph runner
+         self.original_disabled = True  # To store the original state
+         self.use_amd_deterministic_impl = _use_amd_deterministic_impl()
+@@ -154,7 +158,8 @@
+             if gfx90a_fp16_graph_only:
+                 # gfx90a peer loads can bypass the cache lines written by
+                 # the projection. Publish through an uncached HIP allocation.
+-                self.gfx90a_fp16_publish_buffer = ops.allocate_meta_buffer(8 * 5120 * 2)
++                rows = 56 if self._gfx90a_batched_verify else 8
++                self.gfx90a_fp16_publish_buffer = ops.allocate_meta_buffer(rows * 5120 * 2)
+ 
+         self.disabled = False
+         self.original_disabled = False  # Ensure original_disabled == disabled
+@@ -286,6 +291,7 @@
+                 inp.shape[0] not in (1, 4, 8)
+                 and not (inp.shape[0] == 2 and os.getenv("SGLANG_GFX90A_MTP_TWO_ROW") == "1")
+                 and not (inp.shape[0] == 5 and os.getenv("SGLANG_GFX90A_FIVE_ROW_VERIFY") == "1")
++                and not (self._gfx90a_batched_verify and inp.shape[0] in (14, 28, 42, 56))
+             )
+             or not inp.is_contiguous()
+         ):
+@@ -337,6 +343,9 @@
+                     staged.copy_(inp)
+                     inp = staged
+                 ops.all_reduce_reg(self._ptr, inp, out)
++                if self._gfx90a_batched_verify and inp.shape[0] == 56 and not self._gfx90a_batched_capture_logged:
++                    logger.info("gfx90a batched FP16 TP2 collective captured rows=56")
++                    self._gfx90a_batched_capture_logged = True
+                 if self.gfx90a_fp16_graph_only and not self._gfx90a_fp16_capture_logged:
+                     logger.info("gfx90a staged FP16 TP2 collective captured")
+                     self._gfx90a_fp16_capture_logged = True

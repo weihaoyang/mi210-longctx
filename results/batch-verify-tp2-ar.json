@@ -1,0 +1,104 @@
+{
+  "platform": "Two AMD MI210, TP2, HIP graphs",
+  "inputs": "Archived FP16 hidden activations, shape [rows, 5120]",
+  "comparison": "Dynamic FP16 producer, all-reduce and consumer, both results checked bitwise",
+  "results": [
+    {
+      "rows": 14,
+      "rank": 0,
+      "median_microseconds": {
+        "rccl": 37.5937,
+        "staged": 18.2802,
+        "distinct": 18.3435
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 14,
+      "rank": 1,
+      "median_microseconds": {
+        "rccl": 36.1237,
+        "staged": 18.0635,
+        "distinct": 17.9801
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 28,
+      "rank": 0,
+      "median_microseconds": {
+        "rccl": 40.9237,
+        "staged": 22.2202,
+        "distinct": 22.5269
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 28,
+      "rank": 1,
+      "median_microseconds": {
+        "rccl": 41.057,
+        "staged": 22.0535,
+        "distinct": 22.0268
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 42,
+      "rank": 0,
+      "median_microseconds": {
+        "rccl": 46.0838,
+        "staged": 28.8403,
+        "distinct": 28.0236
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 42,
+      "rank": 1,
+      "median_microseconds": {
+        "rccl": 44.1169,
+        "staged": 27.2669,
+        "distinct": 27.0902
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 56,
+      "rank": 0,
+      "median_microseconds": {
+        "rccl": 50.8971,
+        "staged": 31.7603,
+        "distinct": 31.8703
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    },
+    {
+      "rows": 56,
+      "rank": 1,
+      "median_microseconds": {
+        "rccl": 51.0604,
+        "staged": 32.0402,
+        "distinct": 31.7869
+      },
+      "bit_mismatches": 0,
+      "replays_per_layout": 8,
+      "collectives_per_graph": 24
+    }
+  ],
+  "serving_path_enabled": false
+}
