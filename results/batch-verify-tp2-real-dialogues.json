@@ -1,0 +1,260 @@
+{
+  "scope": "Dual MI210 TP2 with the same AWQ/FP8 configuration and eight distinct short real messages",
+  "admission": "All eight pretokenized requests sent to the scheduler as one batch",
+  "min_input_tokens_per_request": 58,
+  "max_input_tokens_per_request": 70,
+  "forced_output_tokens_per_request": 128,
+  "kv_pool_tokens": 2016512,
+  "captured_56_row_collective_on_both_ranks": true,
+  "match_counts_of_eight_by_phase": [
+    {
+      "output_ids": 8,
+      "logprobs": 8,
+      "top5": 8,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    },
+    {
+      "output_ids": 8,
+      "logprobs": 8,
+      "top5": 8,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    },
+    {
+      "output_ids": 8,
+      "logprobs": 8,
+      "top5": 8,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    },
+    {
+      "output_ids": 8,
+      "logprobs": 8,
+      "top5": 8,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    }
+  ],
+  "control_self_repeat_matches": {
+    "cold": {
+      "output_ids": 8,
+      "logprobs": 6,
+      "top5": 6,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    },
+    "warm": {
+      "output_ids": 8,
+      "logprobs": 8,
+      "top5": 8,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    }
+  },
+  "candidate_self_repeat_matches": {
+    "cold": {
+      "output_ids": 8,
+      "logprobs": 6,
+      "top5": 6,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    },
+    "warm": {
+      "output_ids": 8,
+      "logprobs": 8,
+      "top5": 8,
+      "prompt_tokens": 8,
+      "tokens": 8,
+      "cached_tokens": 8
+    }
+  },
+  "rccl": [
+    {
+      "cache_state": "flushed",
+      "prefill_requests": 8,
+      "new_input_tokens": 503,
+      "cached_input_tokens": 0,
+      "overlap_seconds": 3.85027,
+      "overlap_tokens_per_second_by_request": [
+        27.0111,
+        29.6083,
+        24.1541,
+        27.0111,
+        26.7513,
+        32.9847,
+        30.3874,
+        28.0499
+      ],
+      "median_overlap_tokens_per_second": 27.5305,
+      "ttft_range_seconds": [
+        2.13034,
+        2.13122
+      ]
+    },
+    {
+      "cache_state": "warm",
+      "prefill_requests": 8,
+      "new_input_tokens": 375,
+      "cached_input_tokens": 128,
+      "overlap_seconds": 3.89331,
+      "overlap_tokens_per_second_by_request": [
+        26.4556,
+        28.5104,
+        23.8871,
+        27.483,
+        27.2262,
+        32.62,
+        30.3084,
+        28.7673
+      ],
+      "median_overlap_tokens_per_second": 27.9967,
+      "ttft_range_seconds": [
+        0.42477,
+        0.42554
+      ]
+    },
+    {
+      "cache_state": "flushed",
+      "prefill_requests": 8,
+      "new_input_tokens": 503,
+      "cached_input_tokens": 0,
+      "overlap_seconds": 3.89417,
+      "overlap_tokens_per_second_by_request": [
+        26.7066,
+        28.5042,
+        23.8819,
+        26.7066,
+        26.4498,
+        32.6129,
+        30.5585,
+        27.7338
+      ],
+      "median_overlap_tokens_per_second": 27.2202,
+      "ttft_range_seconds": [
+        0.38826,
+        0.38937
+      ]
+    },
+    {
+      "cache_state": "warm",
+      "prefill_requests": 8,
+      "new_input_tokens": 375,
+      "cached_input_tokens": 128,
+      "overlap_seconds": 4.54452,
+      "overlap_tokens_per_second_by_request": [
+        22.6646,
+        24.425,
+        20.4642,
+        23.5448,
+        23.3248,
+        27.9457,
+        25.9653,
+        24.645
+      ],
+      "median_overlap_tokens_per_second": 23.9849,
+      "ttft_range_seconds": [
+        0.35665,
+        0.35742
+      ]
+    }
+  ],
+  "staged_tp2": [
+    {
+      "cache_state": "flushed",
+      "prefill_requests": 8,
+      "new_input_tokens": 503,
+      "cached_input_tokens": 0,
+      "overlap_seconds": 3.65031,
+      "overlap_tokens_per_second_by_request": [
+        28.4908,
+        31.2303,
+        25.4773,
+        28.4908,
+        28.2168,
+        34.7916,
+        32.0521,
+        29.5866
+      ],
+      "median_overlap_tokens_per_second": 29.0387,
+      "ttft_range_seconds": [
+        2.04051,
+        2.04112
+      ]
+    },
+    {
+      "cache_state": "warm",
+      "prefill_requests": 8,
+      "new_input_tokens": 375,
+      "cached_input_tokens": 128,
+      "overlap_seconds": 3.69111,
+      "overlap_tokens_per_second_by_request": [
+        27.9049,
+        30.0723,
+        25.1957,
+        28.9886,
+        28.7177,
+        34.407,
+        31.4269,
+        30.3432
+      ],
+      "median_overlap_tokens_per_second": 29.5304,
+      "ttft_range_seconds": [
+        1.64286,
+        1.64373
+      ]
+    },
+    {
+      "cache_state": "flushed",
+      "prefill_requests": 8,
+      "new_input_tokens": 503,
+      "cached_input_tokens": 0,
+      "overlap_seconds": 3.69038,
+      "overlap_tokens_per_second_by_request": [
+        28.1814,
+        30.0782,
+        24.9297,
+        28.1814,
+        28.7233,
+        34.4138,
+        31.7041,
+        29.2653
+      ],
+      "median_overlap_tokens_per_second": 28.9943,
+      "ttft_range_seconds": [
+        0.38748,
+        0.38809
+      ]
+    },
+    {
+      "cache_state": "warm",
+      "prefill_requests": 8,
+      "new_input_tokens": 375,
+      "cached_input_tokens": 128,
+      "overlap_seconds": 3.69433,
+      "overlap_tokens_per_second_by_request": [
+        27.8806,
+        30.046,
+        25.1737,
+        28.9633,
+        28.6926,
+        34.377,
+        31.9408,
+        30.3167
+      ],
+      "median_overlap_tokens_per_second": 29.5047,
+      "ttft_range_seconds": [
+        0.39263,
+        0.39337
+      ]
+    }
+  ],
+  "near_255k_acceptance_covered": false
+}
