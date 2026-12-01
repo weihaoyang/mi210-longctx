@@ -34,3 +34,5 @@
 ## 单路近满窗 QK 与 PV 融合实验
 
 在每个 split 的同一工作组内生成 QK 分数并按原 FP32 顺序计算 softmax 与 PV。树尾预先计算两个分数 tile，供跨 tile 的祖先掩码使用。两个 MI210 上的 96 组对照在树尾分数、PV 分片、LSE 和归并输出上逐位一致。最快融合版在 255,106-token 归档的单层耗时为 2.34–2.35 ms，配对的分离路径为 1.07–1.10 ms。服务继续选择分离路径。相关计时仅覆盖算子回放。[single-qk-pv-fusion.json](../results/single-qk-pv-fusion.json)
+
+将 K 预展开为匹配同一 FP32 MFMA 的折叠 FP16 位型，两卡分别穷举 256 个 FP8 编码，并在 192 组对照中检查 QK 分数、PV 分片、LSE 与归并输出，均逐位一致。最快布局采用物理槽分条和每工作组四个 QK tile，近满窗单层为 1.18–1.22 ms，配对对照为 1.07–1.12 ms。继续使用原打包 FP8 K。[single-folded-k.json](../results/single-folded-k.json)
