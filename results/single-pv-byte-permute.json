@@ -1,0 +1,162 @@
+{
+  "scope": "255106-token archived operator replay on both MI210 devices, six and seven verify nodes",
+  "control": "Folded FP16 V in the existing separate QK/PV path",
+  "candidate": "FP8 V, 32-bit vector word extraction and gfx90a byte permutation into folded halfwords",
+  "codec_pairs_per_device_tested_in_two_word_positions": [
+    {
+      "finite": false,
+      "joined_values": 131072,
+      "differences": 0
+    },
+    {
+      "finite": true,
+      "joined_values": 129032,
+      "differences": 0
+    }
+  ],
+  "operator_cases": 240,
+  "divergent_cases": 0,
+  "operator_variations": [
+    "archive",
+    "different source queries",
+    "fragmented slots",
+    "short",
+    "tiny"
+  ],
+  "default_serving_dispatch": false,
+  "timed_archive_cases": 48,
+  "best_by_device_nodes_and_decoder": [
+    {
+      "rank": 0,
+      "nodes": 6,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "packed_shift",
+      "paired_milliseconds": [
+        1.0817,
+        1.42553
+      ]
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute",
+      "paired_milliseconds": [
+        1.08051,
+        1.3796
+      ]
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute_finite",
+      "paired_milliseconds": [
+        1.08178,
+        1.31111
+      ]
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "packed_shift",
+      "paired_milliseconds": [
+        1.10337,
+        1.44909
+      ]
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute",
+      "paired_milliseconds": [
+        1.10403,
+        1.40905
+      ]
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute_finite",
+      "paired_milliseconds": [
+        1.10348,
+        1.3273
+      ]
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "packed_shift",
+      "paired_milliseconds": [
+        1.07502,
+        1.42855
+      ]
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute",
+      "paired_milliseconds": [
+        1.07404,
+        1.38409
+      ]
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute_finite",
+      "paired_milliseconds": [
+        1.07363,
+        1.30587
+      ]
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "packed_shift",
+      "paired_milliseconds": [
+        1.08576,
+        1.45191
+      ]
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute",
+      "paired_milliseconds": [
+        1.08381,
+        1.40884
+      ]
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "feature_tile": 64,
+      "prefetch_tiles": 2,
+      "decoder": "byte_permute_finite",
+      "paired_milliseconds": [
+        1.08515,
+        1.31685
+      ]
+    }
+  ]
+}
