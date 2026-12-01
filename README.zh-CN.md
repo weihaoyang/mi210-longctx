@@ -1,14 +1,37 @@
-# MI210 长上下文推理算子
+<p align="center">
+  <img src="assets/mi210-banner.webp" alt="两颗计算芯片通过铜色和蓝色走线连接的示意图" width="100%">
+</p>
 
-[English](README.md) · [SGLang 接入](integration/README.md) · [实测数据](results/) · [Apache-2.0](LICENSE)
+<h1 align="center">MI210 长上下文推理算子</h1>
+<p align="center">为 AMD Instinct MI210 优化 SGLang 长上下文推测解码的 HIP 与 Triton 算子。</p>
+<p align="center"><a href="#快速开始">快速开始</a> · <a href="#性能实测">性能实测</a> · <a href="integration/README.md">SGLang 接入</a> · <a href="README.md">English</a></p>
 
-面向 AMD Instinct MI210 的 HIP 和 Triton 算子，优化 SGLang 长上下文推测解码中一次验证多个候选 token 的路径，覆盖 AWQ 投影、FP8 KV 访问、循环状态更新和双卡通信。
+| 单路解码 | 八路同时解码，每路 | 255K 前缀注意力 |
+| :---: | :---: | :---: |
+| **122.86 token/s** | **24.71–30.57 token/s** | **1.07–1.10 ms/层** |
+| [283-token 真实对话](results/real-dialogue-single.json) | [每路输入 58–70 token](results/real-dialogue-eight.json) | [归档算子回放](results/single-pv-byte-permute.json) |
 
-在一条 283-token 的真实对话上，单路冷解码速率达到对照的 **2.24 倍**，四组配对的 token ID、logprob 和 top-5 全部一致。八条真实短消息通过独立 HTTP 请求同时执行，八路共同解码期间每路达到 **24.71–30.57 token/s**。[单路数据](results/real-dialogue-single.json) · [八路数据](results/real-dialogue-eight.json)
+整模型实测使用两张 MI210、原 Qwen3.8 27B Huihui AWQ 检查点、FP8 E4M3 KV 和 `TP=2`。已部署的八路配置支持 **262,144 token** 上下文，通过了文本和图片流式检查。接近 255K 输入时，单路 100 token/s 和八路每路 40 token/s 仍待真实请求端到端验证。
 
-## 实测成绩
+## 快速开始
 
-整模型对照使用两张 MI210 做张量并行（`TP=2`），运行原 Qwen3.8 27B Huihui AWQ 检查点和 FP8 E4M3 KV。每行记录各自的对照配置和负载。
+在配有 ROCm 和 ROCm PyTorch 的 Linux 上，用一张 `gfx90a` 卡跑投影检查。测试使用固定输入，无需模型权重。双 MI210 实验使用 ROCm 7.2.4。
+
+```bash
+git clone https://github.com/weihaoyang/mi210-longctx.git
+cd mi210-longctx
+bash scripts/build.sh
+python -m mi210_longctx.smoke
+```
+
+检查覆盖 6/7 行 FP16 输出逐位对照、单/双分片累加和零填充。接入 SGLang 还需要带 AMD Gluon 后端的 Triton。补丁面向包含前置改动的实验性 SGLang 树，接入说明中列出了补丁顺序、开关及 `git apply --check` 检查方法。[接入说明](integration/README.md)
+
+## 性能实测
+
+单路冷解码从 **54.73 提升到 122.86 token/s**，四组配对的 token ID、logprob 和 top-5 全部一致。八路独立请求的解码有所提速，冷首字等待也变长，整链路对照存在输出差异。XGMI 实验单独对比了通信改动。[单路数据](results/real-dialogue-single.json) · [八路数据](results/real-dialogue-eight.json) · [XGMI 数据](results/batch-verify-tp2-real-dialogues.json)
+
+<details>
+<summary>完整 A/B 数据、冷首字与输出对照</summary>
 
 | 负载 | 对照 | 候选 | 数据 |
 | --- | ---: | ---: | --- |
@@ -20,35 +43,25 @@
 - **八路独立请求。** 冷首 token 从 2.99–3.21 s 增至 17.49–18.87 s。32 组跨版对照中，5 组 token ID 匹配，logprob 和 top-5 均未逐位匹配。各轮的预填充分组有变化。[八路回放](results/real-dialogue-eight.json)
 - **只换通信算子。** 将同八条请求一次入队后，RCCL 与 XGMI 的 32 组配对在 token ID、logprob 和 top-5 上全部匹配。两版各自的冷复跑仍有两路 logprob 和 top-5 出现位差。结果保留了第四轮较慢的 RCCL 样本。[通信对照](results/batch-verify-tp2-real-dialogues.json)
 
-已部署上下文上限为 262,144 token 的八路生产配置，上线时通过文本和图片流式检查。接近 255K 输入时，公开数据覆盖归档注意力算子回放。这个长度下，单路 100 token/s 和八路每路 40 token/s 仍待真实请求端到端验证。
+</details>
 
-## gfx90a 上改了什么
+## gfx90a 算子改动
 
-| 路径 | 实现 | 收益 |
-| --- | --- | --- |
-| AWQ 投影 | 面向 6–7 个验证位置的 HIP 算子，输入条带布局和 FP32 累加 | 7 行投影按调用量加权从 14.71 降到 9.80 ms。[数据](results/operators.json) |
-| 长上下文注意力 | FP8 K 打包、按头分块 QK、有序 FP32 PV 累加，在选定层维护折叠 FP16 V 视图 | 255,106-token 归档的单路 QK、PV 和归并约 1.07–1.10 ms/层。[数据](results/single-pv-byte-permute.json) |
-| Gated DeltaNet（GDN） | 保存 FP32 门控，按接受路径重放 BF16 状态，缩小推测解码临时缓冲 | 八路配置的 48 层每卡净省约 1.94 GiB。[数据](results/compact-gdn-and-pv.json) |
-| 双卡归约 | 图内 FP16 XGMI 归约支持 14、28、42、56 行 | 56 行的生产、归约和消费从 RCCL 的 50.90–51.06 µs 降到 31.76–32.04 µs。[数据](results/batch-verify-tp2-ar.json) |
+- **AWQ 投影。** 条带布局的 HIP 算子覆盖 6–7 个验证位置。七行投影按调用量加权从 14.71 降到 9.80 ms。[实测](results/operators.json)
+- **长上下文注意力。** FP8 K 打包、按头分块 QK、有序 FP32 PV 累加，在选定层维护折叠 FP16 V 视图。[255K 前缀回放](results/single-pv-byte-permute.json)
+- **Gated DeltaNet。** 保存 FP32 门控，按接受路径重放 BF16 状态。八路配置 48 层每卡净省 1.94 GiB 临时显存。[实测](results/compact-gdn-and-pv.json)
+- **双卡通信。** 在 HIP Graph 捕获 FP16 XGMI 归约。56 行的生产、归约和消费合计从约 51 降到 32 µs。[实测](results/batch-verify-tp2-ar.json)
+
+<details>
+<summary>图捕获、FP8 预填充与融合实验</summary>
 
 HIP Graph 内重新生成前缀元数据，使从 1 token 捕获的图在两张卡上回放 254,979-token 前缀时，FP16 错误元素数降到零。精确 FP8 缓存写入在支持的布局中可一次处理最多 4,096 个预填充位置。[图捕获回归](results/graph-capture-reset.json) · [接入说明](integration/README.md)
 
 仓库也保留了逐位正确但较慢的实验。例如，QK 和 PV 融合在 96 组对照中结果一致，同一份近满窗归档上每层耗时为 2.34–2.35 ms，分离路径为 1.07–1.10 ms。[融合回放](results/single-qk-pv-fusion.json)
 
-## 构建与冒烟检查
+</details>
 
-需要 Linux、支持 `gfx90a` 的 ROCm 工具链和 ROCm PyTorch。双 MI210 实验使用 ROCm 7.2.4。冒烟检查只用一张卡和固定输入，无需模型权重。
-
-```bash
-git clone https://github.com/weihaoyang/mi210-longctx.git
-cd mi210-longctx
-bash scripts/build.sh
-python -m mi210_longctx.smoke
-```
-
-检查覆盖 6/7 行 FP16 输出逐位对照、单/双分片累加和零填充。接入 SGLang 还需要带 AMD Gluon 后端的 Triton。补丁面向包含前置改动的实验性 SGLang 树，接入说明中列出了补丁顺序、开关及 `git apply --check` 检查方法。[接入说明](integration/README.md)
-
-## 回放自己的真实对话
+## 回放真实对话
 
 在仓库根目录执行，连接本地测试实例的 SGLang 原生 `/generate` 流式接口。使用获准回放的 `messages` 或 `input_ids` 归档。使用 `messages` 时，客户端需安装 `transformers`，并传入服务端所用的本地 tokenizer。
 
