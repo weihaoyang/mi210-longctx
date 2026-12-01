@@ -15,10 +15,12 @@
 ## 多路 GDN 与 V 缓存实验
 
 - `compact-batched-gdn.patch` 为 2–8 路录入 FP32 门控并在接受后重放选中的 BF16 状态。单路继续使用专用快照。它依赖已接入原生线性缓存与预处理 GDN 的实验树，显式设置 `MI210_GFX90A_NATIVE_GDN_REPLAY=1` 后按硬件和图形状启用。
-- `folded-value-sidecar.patch` 在上述实验树的指定注意力层增加按槽维护的 FP16 V 视图，保留原始 FP8 缓存。它需要实验树中的批量按头分块 QK 及连续物理槽描述，使用 `MI210_GFX90A_ONE_FOLDED_V=1` 启用。
+- `folded-value-sidecar.patch` 在上述实验树的指定注意力层增加按槽维护的 FP16 V 视图，保留原始 FP8 缓存。它需要实验树中的批量按头分块 QK 及连续物理槽描述，使用 `MI210_GFX90A_ONE_FOLDED_V=1` 启用。KV 池上限为 2,096,384 个 token，分配按实际池容量计算。两张 MI210 已在 2,016,512-token 池通过分配、图捕获和八路短对话回放。
 - 这两项补丁是已有实验树的后续差异。先在具备相应接口的分支运行 `git apply --check`。已在同一双卡候选通过组装及启动，尚未整理成上游可直接应用的补丁。两份补丁依次撤回时先撤销 V 视图。
 - 逐位对照、隔离启动与单路 PV 计数器汇总见 [compact-gdn-and-pv.json](../results/compact-gdn-and-pv.json)。
 
 ## 冷预填充 FP8 写入
 
 `prefill-fp8-store.patch` 扩展实验树中已有的按槽精确 FP8 KV 写入。显式启用 `MI210_GFX90A_PREFILL_FP8_STORE=1` 后，在相同缓存类型、张量形状、步距和缩放条件下支持最多 4,096 个输入位置。保留原有 KV 写入开关 `MI210_GFX90A_BITWISE_KV_STORE=1` 作为前置条件。两卡在 9、283 和 4,096 行分别核对普通 K/V、打包 K 及折叠 V，共 30 个缓冲逐位一致。
+
+八路配置可同时应用 V 视图与 FP8 写入补丁，先应用 V 视图。两张 MI210 用这组补丁完成了八路短对话流式回放。
