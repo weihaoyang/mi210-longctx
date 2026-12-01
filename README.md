@@ -31,3 +31,16 @@ python -m mi210_longctx.smoke
 - `results/` 提供算子测量摘要与图捕获回归的汇总记录。
 
 本项目中的 SGLang 接入工作基于 [SGLang](https://github.com/sgl-project/sglang)。许可证见 [LICENSE](LICENSE)，来源和差异范围见 [NOTICE](NOTICE)。
+
+## 实测真实对话
+
+把获准回放的对话保存在本地 JSON 文件中。文件可以提供按聊天顺序排列的 `messages`，也可以直接提供 `input_ids`。使用正在服务的同款 tokenizer 和启用了流式输出的 SGLang 实例。
+
+```bash
+python -m mi210_longctx.dialogue_speed \
+  --base-url http://127.0.0.1:30000 \
+  --model /path/to/local/tokenizer \
+  --archive /path/to/private-conversation.json
+```
+
+客户端报告首次出 token 的延迟，以及首帧和末帧之间的实际输出 token/s。首帧可能返回多个 token，速率计算会扣除首帧已返回的 token。首轮与随后三轮分开报告，每轮保留输入、缓存与输出 token 数。生成正常遵守 EOS。请以实际缓存命中数区分热回放和冷请求。近满窗验收要求记录实际输入长度。
