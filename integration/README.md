@@ -30,3 +30,7 @@
 `batch-verify-tp2-ar.patch` 为已有的 gfx90a 图内 FP16 XGMI 路径加入 14、28、42、56 行的连续张量。补丁保留图捕获、两卡 XGMI、FP16 和隐藏维度 5120 的原有约束，使用 `SGLANG_GFX90A_BATCH_VERIFY_TP2_AR=1` 显式开启。
 
 用归档的 FP16 激活测试图内生产、通信和消费。在两张 MI210 上，56 行的完整算子组合由每次 50.90–51.06 μs 降到 31.76–32.04 μs。归并值和下游输出在四种形状都逐位一致。补丁通过了实验树的应用检查，整模型分派与收益仍待验证。详见 [batch-verify-tp2-ar.json](../results/batch-verify-tp2-ar.json)。
+
+## 单路近满窗 QK 与 PV 融合实验
+
+在每个 split 的同一工作组内生成 QK 分数并按原 FP32 顺序计算 softmax 与 PV。树尾预先计算两个分数 tile，供跨 tile 的祖先掩码使用。两个 MI210 上的 96 组对照在树尾分数、PV 分片、LSE 和归并输出上逐位一致。最快融合版在 255,106-token 归档的单层耗时为 2.34–2.35 ms，配对的分离路径为 1.07–1.10 ms。服务继续选择分离路径。相关计时仅覆盖算子回放。[single-qk-pv-fusion.json](../results/single-qk-pv-fusion.json)

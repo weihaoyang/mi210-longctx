@@ -1,0 +1,343 @@
+{
+  "scope": "Two MI210 devices, 255106-token archived operator replay, 16 splits and six or seven verify nodes",
+  "control": "Separate FP32 QK, folded FP16 V storage, ordered FP32 PV and merge",
+  "candidate": "Fused interior QK/PV and a separate two-tile tree-tail QK",
+  "mode_fields": [
+    "waves",
+    "value_feature_tile",
+    "value_column_waves"
+  ],
+  "cases": 96,
+  "divergent_cases": 0,
+  "rows": [
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        2,
+        128,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08111,
+        2.34566
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        2,
+        128,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.097,
+        2.35121
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        2,
+        256,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.07686,
+        2.73016
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        2,
+        256,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.09199,
+        2.74633
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        4,
+        128,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08108,
+        4.08623
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        4,
+        128,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.09752,
+        4.10651
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        4,
+        256,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08011,
+        2.35711
+      ]
+    },
+    {
+      "rank": 0,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        4,
+        256,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.09806,
+        2.36589
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        2,
+        128,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.06925,
+        2.33752
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        2,
+        128,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08235,
+        2.34713
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        2,
+        256,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.06841,
+        2.72703
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        2,
+        256,
+        2
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08597,
+        2.74577
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        4,
+        128,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.06861,
+        4.08685
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        4,
+        128,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08315,
+        4.09336
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 6,
+      "mode": [
+        4,
+        256,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.06865,
+        2.35485
+      ]
+    },
+    {
+      "rank": 1,
+      "case": "archive",
+      "width": 7,
+      "mode": [
+        4,
+        256,
+        4
+      ],
+      "bits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ms": [
+        1.08415,
+        2.36112
+      ]
+    }
+  ],
+  "case_coverage": [
+    "archive",
+    "different-queries",
+    "fragments",
+    "short",
+    "tiny",
+    "tree-tail-tile-wrap"
+  ],
+  "serving_dispatch_enabled": false
+}
