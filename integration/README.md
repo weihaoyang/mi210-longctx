@@ -11,3 +11,10 @@
 环境变量 `SGLANG_GFX90A_TREE_HEAD_BANDS=1` 启用宽树路径。`SGLANG_GFX90A_AWQ_WIDE_DIR` 指向构建后的动态库目录。使用 `git apply --check` 检查现有分支的接口和前置补丁。三份差异尚未整理成可直接应用于上游主分支的补丁集。
 
 图捕获回归的关键是复用同一个元数据对象预热，随后捕获并切换输入长度。若准备张量只在预热阶段计算，重放会读旧前缀。若预热缓冲区已回收，则可能发生设备非法读。重置后，首层在图内记录元数据构建。
+
+## 多路 GDN 与 V 缓存实验
+
+- `compact-batched-gdn.patch` 为 2–8 路录入 FP32 门控并在接受后重放选中的 BF16 状态。单路继续使用专用快照。它依赖已接入原生线性缓存与预处理 GDN 的实验树，显式设置 `MI210_GFX90A_NATIVE_GDN_REPLAY=1` 后按硬件和图形状启用。
+- `folded-value-sidecar.patch` 在上述实验树的指定注意力层增加按槽维护的 FP16 V 视图，保留原始 FP8 缓存。它需要实验树中的批量按头分块 QK 及连续物理槽描述，使用 `MI210_GFX90A_ONE_FOLDED_V=1` 启用。
+- 这两项补丁是已有实验树的后续差异。先在具备相应接口的分支运行 `git apply --check`。已在同一双卡候选通过组装及启动，尚未整理成上游可直接应用的补丁。两份补丁依次撤回时先撤销 V 视图。
+- 逐位对照、隔离启动与单路 PV 计数器汇总见 [compact-gdn-and-pv.json](../results/compact-gdn-and-pv.json)。

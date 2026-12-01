@@ -1,0 +1,89 @@
+{
+  "hardware": "Two AMD Instinct MI210 (gfx90a)",
+  "rocm": "7.2.4",
+  "batched_gdn": {
+    "batch": 8,
+    "verify_rows": 7,
+    "layers": 48,
+    "stock_to_candidate_ms_by_rank_and_tree": [
+      [
+        [
+          4.50476,
+          3.82921
+        ],
+        [
+          4.5135,
+          3.93076
+        ],
+        [
+          4.57277,
+          4.09421
+        ]
+      ],
+      [
+        [
+          4.55747,
+          3.83192
+        ],
+        [
+          4.57893,
+          3.93542
+        ],
+        [
+          4.63802,
+          4.09459
+        ]
+      ]
+    ],
+    "record_bit_exact_checks": 150,
+    "aliased_commit_bit_exact_checks": 96,
+    "extra_record_bytes_per_card": 28041216,
+    "net_scratch_saved_gib_per_card": 1.94
+  },
+  "folded_v": {
+    "layers_in_service": 1,
+    "rows": 7,
+    "near_full_pv_ms_by_rank": [
+      [
+        6.02458,
+        5.56204
+      ],
+      [
+        6.0242,
+        5.51044
+      ]
+    ],
+    "operator_bit_exact_checks": 60,
+    "lifecycle_bit_exact_checks": 20
+  },
+  "singleton_pv_diagnostics": {
+    "prefix_tokens": 255106,
+    "paired_operator_comparisons": 860,
+    "bit_exact_comparisons": 828,
+    "new_layout_selected": false,
+    "baseline_pv_read_mb": 347.15,
+    "baseline_pv_profile_ms": [
+      0.7381,
+      0.7422
+    ],
+    "baseline_valu_instructions": 39814224,
+    "byte_layout_pv_read_mb": [
+      216.39,
+      216.43
+    ],
+    "byte_layout_valu_instructions": [
+      76805696,
+      82841072
+    ],
+    "byte_layout_pv_profile_ms": [
+      0.9075,
+      1.0714
+    ]
+  },
+  "combined_service_startup": {
+    "pool_tokens": 2096384,
+    "tp_ranks": 2,
+    "health_http": 200,
+    "near_full_conversation_throughput_measured": false
+  }
+}

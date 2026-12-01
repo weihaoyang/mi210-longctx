@@ -1,0 +1,540 @@
+--- a/python/sglang/srt/mem_cache/memory_pool.py
++++ b/python/sglang/srt/mem_cache/memory_pool.py
+@@ -391,6 +391,8 @@
+         # full-state snapshots are never produced or consumed.
+         intermediate_ssm: Optional[torch.Tensor]
+         intermediate_conv_window: List[torch.Tensor]
++        gfx90a_tree_replay_raw: Optional[torch.Tensor] = None
++        gfx90a_tree_replay_gate: Optional[torch.Tensor] = None
+ 
+     def _detect_conv_window_axis(
+         self, conv_state_shape: List[Tuple[int, int]], win_len: int
+@@ -500,6 +502,17 @@
+         self.enable_linear_replayssm_spec = enable_linear_replayssm_spec
+         self.replayssm_spec_fold = bool(enable_linear_replayssm_spec)
+         _replayssm_on = enable_linear_replayssm or enable_linear_replayssm_spec
++        compact = (
++            os.getenv("MI210_GFX90A_NATIVE_GDN_REPLAY") == "1"
++            and str(device).startswith("cuda")
++            and torch.version.hip is not None
++            and torch.cuda.get_device_properties(device).gcnArchName.split(":")[0] == "gfx90a"
++            and spec_state_size == 8 and speculative_num_draft_tokens == 7
++            and speculative_eagle_topk == 2
++            and num_mamba_layers == 48 and ssm_dtype == torch.bfloat16
++            and temporal_state_shape == (24, 128, 128)
++            and not (envelope_layout or _replayssm_on or cache_params.is_kda)
++        )
+ 
+         # for disagg with nvlink
+         self.enable_custom_mem_pool, self.custom_mem_pool, _ = (
+@@ -699,13 +712,28 @@
+                 # KDA verify kernel takes intermediate_states_buffer=None (skips the
+                 # per-step write, CACHE_INTERMEDIATE_STATES=False) and the commit
+                 # replays the ring into the checkpoint instead. This is the memory win.
++                raw_replay = gate_replay = None
++                if compact:
++                    # Position-indexed batch scratch. Singleton verification
++                    # still uses the first entry of the original state buffer.
++                    raw_replay = torch.empty(
++                        (num_mamba_layers, spec_state_size * speculative_num_draft_tokens, 5120),
++                        dtype=torch.float16, device=device,
++                    )
++                    gate_replay = torch.empty(
++                        (*raw_replay.shape[:-1], 48), dtype=torch.float32, device=device
++                    )
++                    logger.info(
++                        "gfx90a native GDN tree replay pool raw=%d gates=%d",
++                        raw_replay.nbytes, gate_replay.nbytes,
++                    )
+                 if enable_linear_replayssm_spec:
+                     intermediate_ssm_state_cache = None
+                 else:
+                     intermediate_ssm_state_cache = torch.zeros(
+                         size=(
+                             num_mamba_layers,
+-                            spec_state_size + 1,
++                            1 if compact else spec_state_size + 1,
+                             speculative_num_draft_tokens,
+                             temporal_state_shape[0],
+                             temporal_state_shape[1],
+@@ -790,6 +818,8 @@
+                     temporal=temporal_state,
+                     intermediate_ssm=intermediate_ssm_state_cache,
+                     intermediate_conv_window=intermediate_conv_window_cache,
++                    gfx90a_tree_replay_raw=raw_replay,
++                    gfx90a_tree_replay_gate=gate_replay,
+                     replayssm_d=replayssm_d,
+                     replayssm_k=replayssm_k,
+                     replayssm_g=replayssm_g,
+@@ -1057,6 +1087,8 @@
+         {
+             "intermediate_ssm",
+             "intermediate_conv_window",
++            "gfx90a_tree_replay_raw",
++            "gfx90a_tree_replay_gate",
+             "replayssm_d",
+             "replayssm_k",
+             "replayssm_g",
+--- a/python/sglang/srt/layers/attention/linear/gdn_backend.py
++++ b/python/sglang/srt/layers/attention/linear/gdn_backend.py
+@@ -1,3 +1,4 @@
++import logging
+ import os
+ from typing import Optional, Tuple, Union
+ 
+@@ -404,6 +405,17 @@
+             (4, 6, 7) if os.getenv("SGLANG_GFX90A_TREE_HEAD_BANDS") == "1" else (4,)
+         )
+         self._gfx90a_tree_verify_logged = False
++        self._gfx90a_native_trees = {}
++        self._gfx90a_native_replay_logged = False
++        if getattr(self.req_to_token_pool.mamba_pool.mamba_cache, "gfx90a_tree_replay_raw", None) is not None:
++            args = model_runner.server_args
++            if (
++                not self._fused_state_indices_ok
++                or args.enable_two_batch_overlap
++                or args.enable_dp_attention
++                or self.kernel_dispatcher.verify_kernel.__class__ is not TritonGDNKernel
++            ):
++                raise RuntimeError("Incompatible batch scheduler for gfx90a native GDN replay")
+         self._gfx90a_packed_verify_logged = False
+         # Sized past the pool for attn_tp-padded warmup/MLP-sync batches (see helper).
+         self.verify_intermediate_state_indices = (
+@@ -528,6 +540,58 @@
+ 
+         return core_attn_out
+ 
++    def _gfx90a_record_and_verify(
++        self, x, a, b, layer, layer_cache, parents, indices, scratch, batch, width, ragged,
++    ):
++        from sglang.kernels.ops.attention.fla import gfx90a_native_gdn_replay as recurrent
++        from sglang.kernels.ops.attention.fla import gfx90a_native_gdn_paths as paths
++
++        raw, gate = layer_cache.gfx90a_tree_replay_raw, layer_cache.gfx90a_tree_replay_gate
++        if (
++            ragged is not None or not 2 <= batch <= 8 or width != 7
++            or parents is None or parents.shape != (batch, width) or not parents.is_contiguous()
++            or x.shape != (batch * width, 5120) or x.dtype != torch.float16 or x.stride(-1) != 1
++            or a.shape != b.shape or a.shape != (batch * width, 24)
++            or a.stride(-1) != 1 or b.stride(-1) != 1
++            or layer.A_log.numel() != 24 or not layer.A_log.is_contiguous()
++            or layer.dt_bias.numel() != 24 or not layer.dt_bias.is_contiguous()
++            or not layer_cache.temporal.is_contiguous()
++        ):
++            raise RuntimeError("Unexpected gfx90a native GDN replay shape")
++        layer_index = self.req_to_token_pool.mamba2_layer_index(layer.layer_id)
++        if layer_index == 0:
++            if batch not in self._gfx90a_native_trees:
++                self._gfx90a_native_trees[batch] = paths.buffers(parents)
++            paths.populate(parents, self._gfx90a_native_trees[batch])
++        tree = self._gfx90a_native_trees[batch]
++        recurrent.record(x, a, b, layer.A_log, layer.dt_bias, raw, gate)
++        result = x.new_empty((1, batch * width, 24, 128))
++        recurrent.verify(
++            raw, a, b, layer.A_log, layer.dt_bias, gate, layer_cache.temporal,
++            indices, scratch, tree[3], result, None, (16, False, True, False, True, False)
++        )
++        if not self._gfx90a_native_replay_logged:
++            logging.getLogger(__name__).info("gfx90a stock-gate register GDN dispatched")
++            self._gfx90a_native_replay_logged = True
++        return result
++
++    def commit_gfx90a_native_tree(self, caches, indices, selected, track_idx, track_node):
++        batch = selected.numel()
++        raw, gate = caches.gfx90a_tree_replay_raw, caches.gfx90a_tree_replay_gate
++        if raw is None or batch <= 1:
++            return False
++        from sglang.kernels.ops.attention.fla import gfx90a_native_gdn_replay as recurrent
++
++        if batch not in self._gfx90a_native_trees:
++            raise RuntimeError("Missing gfx90a native GDN replay metadata for commit")
++        state = caches.temporal
++        recurrent.replay(
++            raw, gate, state, indices, self.verify_intermediate_state_indices[:batch],
++            self._gfx90a_native_trees[batch][:3], selected, state, 16, True, True,
++            tracked=None if track_idx is None else (track_idx, track_node),
++        )
++        return True
++
+     def forward_extend(
+         self,
+         layer: RadixLinearAttention,
+@@ -637,6 +701,12 @@
+                 **conv_kwargs,
+             )
+             mixed_qkv = mixed_qkv_processed.transpose(1, 2).view(seq_len, -1)
++            if mamba_cache_params.gfx90a_tree_replay_raw is not None and batch_size > 1:
++                return self._gfx90a_record_and_verify(
++                    mixed_qkv, a, b, layer, mamba_cache_params, retrieve_parent_token,
++                    cache_indices[:batch_size], intermediate_state_indices[:batch_size],
++                    batch_size, draft_token_num, forward_batch.spec_info.ragged_verify_layout,
++                )
+             if (
+                 ((self.use_gfx90a_packed_verify and retrieve_parent_token is None)
+                  or (self.use_gfx90a_tree_verify and batch_size == 1 and draft_token_num in self._gfx90a_tree_widths
+--- a/python/sglang/srt/layers/attention/hybrid_linear_attn_backend.py
++++ b/python/sglang/srt/layers/attention/hybrid_linear_attn_backend.py
+@@ -1251,12 +1251,18 @@
+             )
+             return
+ 
++        handler = getattr(self.linear_attn_backend, "commit_gfx90a_native_tree", None)
++        wrote_temporal = handler is not None and handler(
++            mamba_caches, state_indices_tensor, last_correct_step_indices, mamba_track_indices,
++            mamba_steps_to_track,
++        )
+         scatter_mamba_states_after_mtp_verify(
+             mamba_caches,
+             state_indices_tensor,
+             last_correct_step_indices,
+             mamba_track_indices,
+             mamba_steps_to_track,
++            skip_temporal=wrote_temporal,
+         )
+ 
+ 
+--- a/python/sglang/kernels/ops/mamba/mamba_state_scatter_triton.py
++++ b/python/sglang/kernels/ops/mamba/mamba_state_scatter_triton.py
+@@ -679,13 +679,15 @@
+     last_correct_step_indices: torch.Tensor,
+     mamba_track_indices: torch.Tensor | None,
+     mamba_steps_to_track: torch.Tensor | None,
++    *,
++    skip_temporal: bool = False,
+ ) -> None:
+     """Scatter per-step verify states (ssm + all conv types) into the
+     persistent caches, plus the interval-crossing track slots."""
+     ssm_states = mamba_caches.temporal
+     intermediate_state_cache = mamba_caches.intermediate_ssm
+ 
+-    if ssm_states.numel() > 0:
++    if not skip_temporal and ssm_states.numel() > 0:
+         fused_mamba_state_scatter_with_mask(
+             ssm_states,
+             intermediate_state_cache,
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/fla/gfx90a_native_gdn_replay.py
+@@ -0,0 +1,249 @@
++"""Gfx90a tree register reuse with stock SGLang GDN gate and reduction semantics."""
++import torch
++import triton
++import triton.language as tl
++
++
++@triton.jit
++def _gates(gate_a, gate_b, weight, bias, OLD_BETA: tl.constexpr):
++    x = gate_a + bias
++    softplus = tl.where(x <= 20.0, tl.log(1.0 + tl.exp(x)), x)
++    decay = tl.exp(-tl.exp(weight) * softplus)
++    beta = 1.0 / (1.0 + tl.exp(-gate_b))
++    if OLD_BETA:
++        beta = beta.to(tl.float16).to(tl.float32)
++    return decay, beta
++
++
++@triton.jit
++def _inputs(X, A, B, Log, Bias, G, token, hv, k, v,
++            XS: tl.constexpr, SA: tl.constexpr, SB: tl.constexpr,
++            PREPARED: tl.constexpr, OLD_BETA: tl.constexpr):
++    head = hv // 3
++    key = tl.load(X + token * XS + 1024 + head * 128 + k).to(tl.float32)
++    rawv = tl.load(X + token * XS + 2048 + hv * 128 + v).to(tl.float32)
++    key = key / tl.sqrt(tl.sum(key * key, 0) + 1e-6)
++    if PREPARED:
++        decay = tl.load(G + token * 48 + hv)
++        beta = tl.load(G + token * 48 + hv + 24)
++    else:
++        decay, beta = _gates(tl.load(A + token * SA + hv).to(tl.float32),
++                             tl.load(B + token * SB + hv).to(tl.float32),
++                             tl.load(Log + hv).to(tl.float32),
++                             tl.load(Bias + hv).to(tl.float32), OLD_BETA)
++    return key, rawv, decay, beta
++
++
++@triton.jit
++def _state_step(h, key, rawv, decay, beta, FMA: tl.constexpr, TRANSPOSE: tl.constexpr):
++    h *= decay
++    if TRANSPOSE:
++        rawv -= tl.sum(h * key[None, :], 1)
++        rawv *= beta
++        if FMA:
++            h = tl.fma(rawv[:, None], key[None, :], h)
++        else:
++            h += rawv[:, None] * key[None, :]
++    else:
++        rawv -= tl.sum(h * key[:, None], 0)
++        rawv *= beta
++        if FMA:
++            h = tl.fma(key[:, None], rawv[None, :], h)
++        else:
++            h += key[:, None] * rawv[None, :]
++    return h
++
++
++@triton.jit
++def _pack(h, TILE: tl.constexpr, TRANSPOSE: tl.constexpr):
++    bf = h.to(tl.bfloat16).to(tl.uint16, bitcast=True)
++    if not TRANSPOSE:
++        bf = tl.trans(bf)
++    pair0, pair1 = tl.split(bf.reshape(TILE, 64, 2))
++    return pair0.to(tl.uint32) | (pair1.to(tl.uint32) << 16)
++
++
++@triton.jit
++def _unpack(packed, TILE: tl.constexpr, TRANSPOSE: tl.constexpr):
++    low, high = packed.to(tl.uint16), (packed >> 16).to(tl.uint16)
++    raw = tl.join(low, high).reshape(TILE, 128)
++    if not TRANSPOSE:
++        raw = tl.trans(raw)
++    return raw.to(tl.bfloat16, bitcast=True).to(tl.float32)
++
++
++@triton.jit
++def _verify(
++    X, A, B, Log, Bias, G, State, Sidx, Cidx, Edges, Out, Snap,
++    SLOTS: tl.constexpr, STEPS: tl.constexpr, XS: tl.constexpr,
++    SA: tl.constexpr, SB: tl.constexpr, TILE: tl.constexpr,
++    PREPARED: tl.constexpr, TRANSPOSE: tl.constexpr,
++    FMA: tl.constexpr, PACK: tl.constexpr, KEEP: tl.constexpr, OLD_BETA: tl.constexpr,
++):
++    ti, head = tl.program_id(0), tl.program_id(1)
++    req, hv = head // 24, head % 24
++    v = ti * TILE + tl.arange(0, TILE)
++    k = tl.arange(0, 128)
++    current_slot = tl.load(Sidx + req).to(tl.int64)
++    temp_slot = tl.load(Cidx + req).to(tl.int64)
++    if current_slot < 0 or temp_slot < 0:
++        for node in range(STEPS):
++            tl.store(Out + (req * STEPS + node) * 3072 + hv * 128 + v,
++                     tl.full((TILE,), 0., tl.float32))
++        return
++    if TRANSPOSE:
++        off = hv * 16384 + v[:, None] * 128 + k[None, :]
++    else:
++        off = hv * 16384 + v[None, :] * 128 + k[:, None]
++    h = tl.load(State + current_slot * SLOTS + off).to(tl.float32)
++    if PACK:
++        register0 = tl.full((TILE, 64), 0, tl.uint32)
++    else:
++        register0 = h.to(tl.bfloat16)
++    register1, register2 = register0, register0
++    for node in range(STEPS):
++        token = req * STEPS + node
++        src = tl.load(Edges + 2 * token)
++        dst = tl.load(Edges + 2 * token + 1)
++        if src >= 0:
++            cached = tl.where(src == 0, register0, tl.where(src == 1, register1, register2))
++            if PACK:
++                h = _unpack(cached, TILE, TRANSPOSE)
++            else:
++                h = cached.to(tl.float32)
++        q = tl.load(X + token * XS + (hv // 3) * 128 + k).to(tl.float32)
++        q = q / tl.sqrt(tl.sum(q * q, 0) + 1e-6) * (128**-0.5)
++        key, rawv, decay, beta = _inputs(X, A, B, Log, Bias, G, token, hv, k, v, XS, SA, SB,
++                                         PREPARED, OLD_BETA)
++        h = _state_step(h, key, rawv, decay, beta, FMA, TRANSPOSE)
++        if TRANSPOSE:
++            output = tl.sum(h * q[None, :], 1)
++        else:
++            output = tl.sum(h * q[:, None], 0)
++        tl.store(Out + token * 3072 + hv * 128 + v, output)
++        bf = h.to(tl.bfloat16)
++        if KEEP:
++            tl.store(Snap + (temp_slot * STEPS + node) * 393216 + off, bf)
++        if dst >= 0:
++            cache = _pack(bf, TILE, TRANSPOSE) if PACK else bf
++            if dst == 0:
++                register0 = cache
++            elif dst == 1:
++                register1 = cache
++            else:
++                register2 = cache
++        h = bf.to(tl.float32)
++
++
++@triton.jit
++def _gates_only(A, B, Log, Bias, Gates, N: tl.constexpr, SA: tl.constexpr, SB: tl.constexpr,
++                OLD_BETA: tl.constexpr, BLOCK: tl.constexpr):
++    o = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
++    i, h = o // 24, o % 24
++    valid = i < N
++    av = tl.load(A + i * SA + h, valid, 0).to(tl.float32)
++    bv = tl.load(B + i * SB + h, valid, 0).to(tl.float32)
++    w = tl.load(Log + h).to(tl.float32)
++    bias = tl.load(Bias + h).to(tl.float32)
++    d, b = _gates(av, bv, w, bias, OLD_BETA)
++    tl.store(Gates + i * 48 + h, d, valid)
++    tl.store(Gates + i * 48 + 24 + h, b, valid)
++
++
++def prepare_gates(a, b, log, bias, gates, old_beta):
++    n = a.shape[0]
++    _gates_only[(triton.cdiv(n * 24, 128),)](
++        a, b, log, bias, gates, n, a.stride(0), b.stride(0), old_beta, 128, num_warps=2)
++
++
++def verify(x, a, b, log, bias, g, state, sidx, cidx, edges, out, snap, config):
++    batch, steps = edges.shape[:2]
++    tile, trans, fma, packed, prepared, old_beta = config
++    _verify[(128 // tile, batch * 24)](
++        x, a, b, log, bias, g, state, sidx, cidx, edges, out, snap,
++        state.stride(0), steps, x.stride(0), a.stride(0), b.stride(0),
++        tile, prepared, trans, fma, packed, snap is not None, old_beta,
++        num_warps=1, num_stages=3
++    )
++
++
++@triton.jit
++def _replay(
++    X, G, State, Path, Count, Indices, Scratch, Selected, TrackDest, TrackNode, Output,
++    STEPS: tl.constexpr, SLOTS: tl.constexpr, RECORDS: tl.constexpr,
++    TILE: tl.constexpr, TRANSPOSE: tl.constexpr, FMA: tl.constexpr, TRACK: tl.constexpr,
++):
++    tile, head, layer = tl.program_id(0), tl.program_id(1), tl.program_id(2)
++    req, hv = head // 24, head % 24
++    dst = tl.load(Indices + req).to(tl.int64)
++    cache = tl.load(Scratch + req)
++    node = tl.load(Selected + req).to(tl.int32)
++    if TRACK:
++        track = tl.load(TrackDest + req).to(tl.int64)
++        node_track = tl.load(TrackNode + req).to(tl.int32)
++    else:
++        track, node_track = -1, -1
++    if dst >= 0 and cache >= 0:
++        v = tile * TILE + tl.arange(0, TILE)
++        k = tl.arange(0, 128)
++        if TRANSPOSE:
++            entry = v[:, None] * 128 + k[None, :]
++        else:
++            entry = v[None, :] * 128 + k[:, None]
++        pos = layer.to(tl.int64) * SLOTS * 393216 + hv * 16384 + entry
++        base = tl.load(State + pos + dst * 393216).to(tl.float32)
++        for dest_kind in tl.static_range(1 + TRACK):
++            chosen = node_track if dest_kind else node
++            saved = track if dest_kind else dst
++            if chosen >= 0 and chosen < STEPS and saved >= 0:
++                selected = req * STEPS + chosen
++                depth = tl.load(Count + selected)
++                h = base
++                for hop in range(depth - 1, -1, -1):
++                    token = tl.load(Path + selected * STEPS + hop)
++                    token += req * STEPS + layer * RECORDS
++                    key, rawv, decay, beta = _inputs(
++                        X, None, None, None, None, G, token, hv, k, v, 5120, 0, 0, True, False)
++                    h = _state_step(h, key, rawv, decay, beta, FMA, TRANSPOSE)
++                    h = h.to(tl.bfloat16).to(tl.float32)
++                tl.store(Output + pos + saved * 393216, h)
++
++
++def replay(x, gate, state, sidx, cidx, tree, selected, output, tile, trans, fma, tracked=None):
++    path, count, _ = tree
++    batch, steps = count.shape
++    track_dest, track_node = (None, None) if tracked is None else tracked
++    _replay[(128 // tile, batch * 24, state.shape[0])](
++        x, gate, state, path, count, sidx, cidx, selected, track_dest, track_node,
++        output, steps, state.shape[1], x.shape[1], tile, trans, fma, tracked is not None,
++        num_warps=1, num_stages=3,
++    )
++
++
++@triton.jit
++def _record(X, A, B, Log, Bias, R, G, N: tl.constexpr, XS: tl.constexpr,
++            SA: tl.constexpr, SB: tl.constexpr, BLOCK: tl.constexpr):
++    row, group = tl.program_id(0), tl.program_id(1)
++    if group < triton.cdiv(5120, BLOCK):
++        lane = group * BLOCK + tl.arange(0, BLOCK)
++        data = tl.load(X + row * XS + lane, lane < 5120, 0)
++        tl.store(R + row * 5120 + lane, data, lane < 5120)
++    else:
++        h = tl.arange(0, 32)
++        live = h < 24
++        av = tl.load(A + row * SA + h, live, 0).to(tl.float32)
++        bv = tl.load(B + row * SB + h, live, 0).to(tl.float32)
++        w = tl.load(Log + h, live, 0).to(tl.float32)
++        bias = tl.load(Bias + h, live, 0).to(tl.float32)
++        decay, beta = _gates(av, bv, w, bias, False)
++        tl.store(G + row * 48 + h, decay, live)
++        tl.store(G + row * 48 + 24 + h, beta, live)
++
++
++def record(x, a, b, log, bias, raw, gate):
++    block = 1024
++    n = x.shape[0]
++    _record[(n, triton.cdiv(5120, block) + 1)](
++        x, a, b, log, bias, raw, gate, n, x.stride(0), a.stride(0), b.stride(0),
++        block, num_warps=4,
++    )
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/fla/gfx90a_native_gdn_paths.py
+@@ -0,0 +1,71 @@
++import torch
++import triton
++import triton.language as tl
++
++
++@triton.jit
++def prepare_tree(Parents, Path, Count, Children, STEPS: tl.constexpr, PAD: tl.constexpr):
++    request, node = tl.program_id(0), tl.program_id(1)
++    parent = Parents + request * STEPS
++    path = Path + (request * STEPS + node) * STEPS
++    cursor = node
++    depth = 0
++    for hop in tl.static_range(STEPS):
++        live = cursor >= 0
++        tl.store(path + hop, cursor)
++        depth += live.to(tl.int32)
++        prev = tl.load(parent + cursor, (cursor > 0) & (cursor < STEPS), -1).to(tl.int32)
++        cursor = tl.where((cursor > 0) & (prev >= 0) & (prev < cursor), prev, -1)
++    tl.store(Count + request * STEPS + node, depth)
++    nodes = tl.arange(0, PAD)
++    links = tl.load(parent + nodes, (nodes > 0) & (nodes < STEPS), -1)
++    mask = tl.sum(tl.where(links == node, 1 << nodes, 0), 0).to(tl.int32)
++    tl.store(Children + request * STEPS + node, mask)
++
++
++
++@triton.jit
++def schedule(Parent, Children, Edges, STEPS: tl.constexpr):
++    req = tl.program_id(0)
++    start = req * STEPS
++    saved0, saved1, saved2 = -2, -2, -2
++    last0, last1, last2 = -1, -1, -1
++    for node in tl.range(0, STEPS, loop_unroll_factor=1):
++        parent = tl.load(Parent + start + node).to(tl.int32)
++        consume = tl.where(
++            (node == 0) | (parent == node - 1), -1,
++            tl.where(parent == saved0, 0, tl.where(parent == saved1, 1, tl.where(parent == saved2, 2, -2))),
++        )
++        mask = tl.load(Children + start + node)
++        last = 31 - tl.inline_asm_elementwise(
++            "v_ffbh_u32 $0, $1", constraints="=v,v", args=[mask],
++            dtype=tl.int32, is_pure=True, pack=1,
++        )
++        store = tl.where((mask != 0) & (last > node + 1),
++                         tl.where(last0 <= node, 0, tl.where(last1 <= node, 1,
++                                                           tl.where(last2 <= node, 2, -2))), -1)
++        saved0 = tl.where(store == 0, node, saved0)
++        saved1 = tl.where(store == 1, node, saved1)
++        saved2 = tl.where(store == 2, node, saved2)
++        last0 = tl.where(store == 0, last, last0)
++        last1 = tl.where(store == 1, last, last1)
++        last2 = tl.where(store == 2, last, last2)
++        tl.store(Edges + 2*(start+node), consume)
++        tl.store(Edges + 2*(start+node)+1, store)
++
++
++
++def buffers(parent):
++    batch, steps = parent.shape
++    layout = parent.new_empty((batch, steps, steps), dtype=torch.int32)
++    depth = layout.new_empty((batch, steps))
++    return layout, depth, torch.empty_like(depth), depth.new_empty((batch, steps, 2))
++
++
++def populate(parents, tree):
++    path, count, children, edges = tree
++    b, steps = parents.shape
++    prepare_tree[(b, steps)](
++        parents, path, count, children, steps, triton.next_power_of_2(steps), num_warps=1
++    )
++    schedule[(b,)](parents, children, edges, steps, num_warps=1)

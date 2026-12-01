@@ -1,0 +1,549 @@
+--- a/python/sglang/srt/mem_cache/memory_pool.py
++++ b/python/sglang/srt/mem_cache/memory_pool.py
+@@ -1923,6 +1923,7 @@
+             )
+ 
+         self._create_buffers()
++        self._maybe_init_mi210_folded_view()
+ 
+         self.device_module = torch.get_device_module(self.device)
+ 
+@@ -1945,6 +1946,32 @@
+         # for store_cache JIT kernel
+         self.row_dim = self.head_num * self.head_dim
+         self.v_row_dim = self.head_num * self.v_head_dim
++
++    def _maybe_init_mi210_folded_view(self):
++        self._mi210_folded_value_view = None
++        if (
++            os.getenv("MI210_GFX90A_ONE_FOLDED_V") == "1"
++            and type(self) is MHATokenToKVPool and self.kv_cache_layout == "nhd"
++            and not self.post_capture_active
++            and self.page_size == 1 and self.layer_num == 16 and self.size == 2096384
++            and self.dtype == torch.float8_e4m3fn and self.store_dtype == torch.uint8
++            and torch.version.hip is not None
++            and self.v_buffer[0].shape == (self.size + 1, 2, 256)
++            and self.v_buffer[0].is_contiguous()
++            and torch.cuda.get_device_properties(self.v_buffer[0].device).gcnArchName.split(":")[0] == "gfx90a"
++        ):
++            from sglang.kernels.ops.kvcache.gfx90a_single_folded_value import ValueView
++
++            self._mi210_folded_value_view = ValueView(self, 0)
++            logger.info(
++                "gfx90a folded FP16 V sidecar allocated bytes=%d",
++                self._mi210_folded_value_view.half.nbytes,
++            )
++
++    def _mi210_refresh_folded_v(self, layer_index, slots, prefix=None):
++        view = getattr(self, "_mi210_folded_value_view", None)
++        if view is not None and (layer_index is None or layer_index == view.index):
++            view.refresh(slots, prefix)
+ 
+     def _init_kv_copy_and_warmup(self):
+         # Zero-layer pool (e.g. all-SWA model's full sub-pool) has no buffers.
+@@ -2247,6 +2274,7 @@
+         return self._post_capture_owner.backed_bytes if self._post_capture_owner else 0
+ 
+     def _clear_buffers(self):
++        self._mi210_folded_value_view = None
+         del self.k_buffer
+         del self.v_buffer
+         if hasattr(self, "k_scale_buffer") and self.k_scale_buffer is not None:
+@@ -2337,6 +2365,7 @@
+                 v_chunk = v_cpu.to(self.v_buffer[0].device, non_blocking=True)
+                 self.k_buffer[layer_id][chunk_indices] = k_chunk
+                 self.v_buffer[layer_id][chunk_indices] = v_chunk
++                self._mi210_refresh_folded_v(layer_id, chunk_indices)
+         current_platform.synchronize()
+ 
+     def _get_key_buffer(self, layer_id: int):
+@@ -2453,6 +2482,7 @@
+                 from sglang.kernels.ops.kvcache import gfx90a_operand_k as operand_k
+                 packed = operand_k.active(dest_k)
+                 fused_store(cache_k, cache_v, dest_k, dest_v, loc, packed=packed)
++                self._mi210_refresh_folded_v(layer_id - self.start_layer, loc)
+                 if packed and not getattr(self,"_logged_operand_k_store",False):
+                     logger.info("gfx90a packed K store dispatched")
+                     self._logged_operand_k_store = True
+@@ -2507,6 +2537,7 @@
+                 cache_v.stride(0),
+                 cache_v.stride(1),
+             )
++            self._mi210_refresh_folded_v(layer_id - self.start_layer, loc)
+             return
+ 
+         if self.use_hnd:
+@@ -2573,6 +2604,7 @@
+             alt_stream=self.alt_stream,
+             v_row_dim=self.v_row_dim,
+         )
++        self._mi210_refresh_folded_v(layer_idx, loc)
+ 
+     def _quantized_scales(self, global_layer_id: int, k_scale, v_scale):
+         if k_scale is None and hasattr(self.quant_method, "k_scales_gpu"):
+@@ -2928,6 +2960,7 @@
+             row_dim=self.row_dim,
+             store_dtype=self.store_dtype,
+         )
++        self._mi210_refresh_folded_v(layer_id - self.start_layer, loc_2d, commit_lens)
+ 
+     def move_kv_cache(self, tgt_loc: torch.Tensor, src_loc: torch.Tensor):
+         # Zero-layer pool (e.g. all-SWA model's full sub-pool) has no buffers.
+@@ -2951,8 +2984,10 @@
+             from sglang.kernels.ops.kvcache import gfx90a_operand_k as operand_k
+             if operand_k.active(self.k_buffer[0]):
+                 operand_k.move(self.k_buffer,self.v_buffer,tgt_loc,src_loc)
++                self._mi210_refresh_folded_v(None, tgt_loc)
+                 return
+         self._move_kv_cache_impl(tgt_loc, src_loc)
++        self._mi210_refresh_folded_v(None, tgt_loc)
+ 
+     def _move_kv_cache_impl(self, tgt_loc: torch.Tensor, src_loc: torch.Tensor):
+         # Physical move strategy. Override for layouts that change buffer identity
+--- a/python/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
++++ b/python/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
+@@ -617,12 +617,30 @@
+         logging.getLogger(__name__).info("gfx90a eight-tile QK dispatched for 8 requests")
+         backend._logged_qk_eight_tiles = True
+     pv_grid = (4, batch * bands, max_splits) if band_major else (batch * bands, max_splits, 4)
+-    pv_head_band[pv_grid](
+-        scores, v, full, indexes, lengths, splits, part, lse, paths, plen, runs,
+-        cap, max_splits, width, 16, 64, 4, 1, True, True, 3, 48, width, 1,
+-        BANDS=bands, SCORE_BAND_MAJOR=band_major,
+-        num_warps=1, num_stages=2, waves_per_eu=1,
+-    )
++    half = None
++    if band_major and width in (6, 7):
++        from sglang.kernels.ops.kvcache.gfx90a_single_folded_value import expanded
++
++        half = expanded(v)
++    if half is not None:
++        from sglang.kernels.ops.attention.gfx90a_pv_folded_half import pv_head_band as pv_half
++
++        pv_half[(4, batch * bands, max_splits)](
++            scores, half, full, indexes, lengths, splits, part, lse, paths, plen, runs,
++            cap, max_splits, width, 16, 64, 4, 1, True, False, 3, 48, width, 1,
++            BANDS=bands, SCORE_BAND_MAJOR=True, VEC=2,
++            num_warps=1, num_stages=2, waves_per_eu=1,
++        )
++        if not getattr(backend, "_logged_single_folded_value", False):
++            logging.getLogger(__name__).info("gfx90a 8-request folded V PV dispatched")
++            backend._logged_single_folded_value = True
++    else:
++        pv_head_band[pv_grid](
++            scores, v, full, indexes, lengths, splits, part, lse, paths, plen, runs,
++            cap, max_splits, width, 16, 64, 4, 1, True, True, 3, 48, width, 1,
++            BANDS=bands, SCORE_BAND_MAJOR=band_major,
++            num_warps=1, num_stages=2, waves_per_eu=1,
++        )
+     _decode_softmax_reducev_fwd(part, lse, q, out, v_scale, v, cumulative, splits, max_splits)
+     if not getattr(backend,"_gfx90a_batch_tree_logged",False):
+         logging.getLogger(__name__).info("gfx90a batched %s by %s tree attention dispatched",batch,width)
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/gfx90a_pv_folded_half.py
+@@ -0,0 +1,322 @@
++"""Keep the ordered FP32 verification product while specializing complete tiles."""
++
++import logging
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++import triton
++import triton.language as tl
++from triton.experimental import gluon
++from triton.experimental.gluon import language as gl
++from triton.experimental.gluon.language.amd import AMDMFMALayout
++from triton.experimental.gluon.language.amd.cdna3 import buffer_load, mfma
++
++from sglang.kernels.ops.attention.gfx90a_fp8_decode_table import (
++    decode_from_table,
++    make_fp8_decode_table,
++)
++from sglang.kernels.ops.attention.gfx90a_packed_verify_qk import _e4m3fn_as_f32_scaled_down
++from sglang.kernels.ops.attention.gfx90a_pv_tree_shared import (
++    _decode_pv_v,
++    _pv_weights,
++)
++from sglang.kernels.ops.attention.gfx90a_shared_verify import _bounds, _e4m3fn_as_f32
++
++
++@gluon.jit
++def _load_operand(encoded, folded: gl.constexpr, lookup):
++    return encoded.to(gl.float32)
++
++
++@gluon.jit
++def _ordered_tile(raw, encoded, m, l, acc,
++                  PRODUCT_ROWS: gl.constexpr, P_OPERAND: gl.constexpr, FOLD_V_EXPONENT: gl.constexpr, lookup):
++    largest = gl.maximum(gl.max(raw, 1), m)
++    alpha = gl.exp(m - largest)
++    prob = gl.exp(raw - largest[:, None])
++    scaled = acc * gl.convert_layout(alpha, PRODUCT_ROWS)[:, None]
++    product = mfma(_pv_weights(prob, P_OPERAND, FOLD_V_EXPONENT),
++                   _load_operand(encoded, FOLD_V_EXPONENT, lookup), scaled)
++    summed = gl.sum(prob, 1)
++    denominator = gl.inline_asm_elementwise(
++        "v_fma_f32 $0, $1, $2, $3", constraints="=v,v,v,v",
++        args=[l, alpha, summed], dtype=gl.float32, is_pure=True, pack=1,
++    )
++    return largest, denominator, product
++
++
++@gluon.jit
++def _fetch_complete(LOGITS, V, INDEX, offset, score_row, token_col,
++                    v_token, v_feat, valid, n, origin, FAST: gl.constexpr,
++                    ADDRESS_MODE: gl.constexpr, SROWS: gl.constexpr,
++                    VEC: gl.constexpr, FBASE, WIDTH: gl.constexpr, V_OPERAND: gl.constexpr,
++                    SCORE_CACHE: gl.constexpr, VALUE_CACHE: gl.constexpr):
++    if FAST and ADDRESS_MODE == 3:
++        raw = buffer_load(LOGITS + n * SROWS, score_row[:, None] * 32 + token_col[None, :],
++                          valid[:, None], float("-inf"), cache=SCORE_CACHE)
++    else:
++        raw = buffer_load(LOGITS, (score_row[:, None] + n // 32 * SROWS) * 32 + token_col[None, :],
++                          valid[:, None], float("-inf"), cache=SCORE_CACHE)
++    if VEC and FAST:
++        load: gl.constexpr = gl.BlockedLayout([1,VEC],[4,16],[1,1],[1,0])
++        tokens = gl.arange(0,32,layout=gl.SliceLayout(1,load))
++        features = FBASE + gl.arange(0,WIDTH,layout=gl.SliceLayout(0,load))
++        packed = buffer_load(V+(origin+n)*512,tokens[:,None]*512+features[None,:],cache=VALUE_CACHE)
++        encoded = gl.convert_layout(packed,V_OPERAND)
++    elif FAST:
++        relative = v_token[:, None] * 512 + v_feat[None, :]
++        if ADDRESS_MODE == 2 or ADDRESS_MODE == 3:
++            encoded = buffer_load(V + (origin + n) * 512, relative, cache=VALUE_CACHE)
++        else:
++            encoded = buffer_load(V, (origin + n) * 512 + relative, cache=VALUE_CACHE)
++    else:
++        slots = gl.load(INDEX + offset + n + v_token).to(gl.int32)
++        encoded = buffer_load(V, slots[:, None] * 512 + v_feat[None, :], cache=VALUE_CACHE)
++    return raw, encoded
++
++
++@gluon.jit
++def _complete_range(LOGITS, V, INDEX, offset, score_row, token_col, v_tokens, feat, valid,
++                    maximum, normalizer, acc, lo, hi, origin, PRODUCT_ROWS: gl.constexpr,
++                    P_OPERAND: gl.constexpr, FOLD: gl.constexpr, lookup, PREFETCH: gl.constexpr,
++                    AFFINE: gl.constexpr, ADDRESS: gl.constexpr, SROWS: gl.constexpr,
++                    VEC: gl.constexpr, FBASE, WIDTH: gl.constexpr, V_OPERAND: gl.constexpr,
++                    SCORE_CACHE: gl.constexpr, VALUE_CACHE: gl.constexpr):
++    end = lo + (hi - lo) // (PREFETCH * 32) * (PREFETCH * 32)
++    for n in range(lo, end, PREFETCH * 32):
++        s0, v0 = _fetch_complete(LOGITS, V, INDEX, offset, score_row, token_col, v_tokens,
++                                 feat, valid, n, origin, AFFINE, ADDRESS, SROWS, VEC, FBASE, WIDTH, V_OPERAND, SCORE_CACHE, VALUE_CACHE)
++        s1, v1 = _fetch_complete(LOGITS, V, INDEX, offset, score_row, token_col, v_tokens,
++                                 feat, valid, n + 32, origin, AFFINE, ADDRESS, SROWS, VEC, FBASE, WIDTH, V_OPERAND, SCORE_CACHE, VALUE_CACHE)
++        if PREFETCH == 4:
++            s2, v2 = _fetch_complete(LOGITS, V, INDEX, offset, score_row, token_col, v_tokens,
++                                     feat, valid, n + 64, origin, AFFINE, ADDRESS, SROWS, VEC, FBASE, WIDTH, V_OPERAND, SCORE_CACHE, VALUE_CACHE)
++            s3, v3 = _fetch_complete(LOGITS, V, INDEX, offset, score_row, token_col, v_tokens,
++                                     feat, valid, n + 96, origin, AFFINE, ADDRESS, SROWS, VEC, FBASE, WIDTH, V_OPERAND, SCORE_CACHE, VALUE_CACHE)
++        maximum, normalizer, acc = _ordered_tile(
++            s0, v0, maximum, normalizer, acc, PRODUCT_ROWS, P_OPERAND, FOLD, lookup)
++        maximum, normalizer, acc = _ordered_tile(
++            s1, v1, maximum, normalizer, acc, PRODUCT_ROWS, P_OPERAND, FOLD, lookup)
++        if PREFETCH == 4:
++            maximum, normalizer, acc = _ordered_tile(
++                s2, v2, maximum, normalizer, acc, PRODUCT_ROWS, P_OPERAND, FOLD, lookup)
++            maximum, normalizer, acc = _ordered_tile(
++                s3, v3, maximum, normalizer, acc, PRODUCT_ROWS, P_OPERAND, FOLD, lookup)
++    for n in range(end, hi, 32):
++        raw, value = _fetch_complete(LOGITS, V, INDEX, offset, score_row, token_col, v_tokens,
++                                     feat, valid, n, origin, AFFINE, ADDRESS, SROWS, VEC, FBASE, WIDTH, V_OPERAND, SCORE_CACHE, VALUE_CACHE)
++        maximum, normalizer, acc = _ordered_tile(
++            raw, value, maximum, normalizer, acc, PRODUCT_ROWS, P_OPERAND, FOLD, lookup)
++    return maximum, normalizer, acc
++
++
++@gluon.jit
++def pv_head_band(
++    LOGITS, V, INDPTR, INDEX, LENS, SPLITS, PART, LSE, PATHS, PREFIX,
++    AFFINE, CAP: gl.constexpr, NS: gl.constexpr, NQ: gl.constexpr, ROWS: gl.constexpr,
++    WIDTH: gl.constexpr, PREFETCH: gl.constexpr, WAVE_COLS: gl.constexpr,
++    FOLD_V_EXPONENT: gl.constexpr, USE_FP8_TABLE: gl.constexpr,
++    AFFINE_ADDR: gl.constexpr, SCORE_ROWS: gl.constexpr,
++    TREE_WIDTH: gl.constexpr, WARPS: gl.constexpr,
++    BANDS: gl.constexpr = 0, SCORE_BAND_MAJOR: gl.constexpr = False,
++    VEC: gl.constexpr = 0,
++):
++    if SCORE_BAND_MAJOR:
++        band = gl.program_id(1)
++        split = gl.program_id(2)
++        feature_tile = gl.program_id(0)
++    else:
++        band = gl.program_id(0)
++        split = gl.program_id(1)
++        feature_tile = gl.program_id(2)
++    if BANDS:
++        req = band // BANDS
++        band = band % BANDS
++        LOGITS += req * 2 * gl.cdiv(CAP, 32) * SCORE_ROWS * 32
++        INDPTR += req * 2
++        INDEX += req * CAP
++        LENS += req * NQ
++        SPLITS += req * NQ
++        PART += req * NQ * 12 * NS * 256
++        LSE += req * NQ * 12 * NS
++        PATHS += req * NQ * TREE_WIDTH
++        PREFIX += req
++        AFFINE += req * NS * 3
++    group = band % 2
++    h_base=band//2*ROWS
++    if SCORE_BAND_MAJOR:
++        LOGITS += (group * 3 + band // 2) * gl.cdiv(CAP, 32) * 512
++        score_pitch: gl.constexpr = 16
++        score_base = 0
++    else:
++        score_pitch: gl.constexpr = SCORE_ROWS
++        score_base = group * gl.cdiv(CAP, 32) * SCORE_ROWS + h_base
++    h_stop=gl.minimum(h_base+ROWS,NQ*6)
++    q_base=h_base//6
++    LENS = LENS + q_base
++    SPLITS = SPLITS + q_base
++    PATHS = PATHS + q_base * TREE_WIDTH
++    width: gl.constexpr = WIDTH
++    prefix = gl.load(PREFIX)
++    first_live = 2147483647
++    last_live = 0
++    first_common = 0
++    last_common = 2147483647
++    last_partial = -32
++    first_partial = 2147483647
++    for q_idx in gl.static_range(4):
++        if (q_base+q_idx)*6 < h_stop:
++            start, end = _bounds(LENS, SPLITS, split, q_idx)
++            nonempty = start < end
++            first_live = gl.where(nonempty, gl.minimum(first_live, start), first_live)
++            last_live = gl.where(nonempty, gl.maximum(last_live, end), last_live)
++            first_common = gl.where(nonempty, gl.maximum(first_common, start), first_common)
++            last_common = gl.where(nonempty, gl.minimum(last_common, end // 32 * 32), last_common)
++            partial = nonempty & (end % 32 != 0)
++            first_partial = gl.where(partial, gl.minimum(first_partial, end // 32 * 32), first_partial)
++            last_partial = gl.where(partial, gl.maximum(last_partial, end // 32 * 32), last_partial)
++
++    if first_live < last_live:
++        if USE_FP8_TABLE:
++            lt: gl.constexpr = gl.SwizzledSharedLayout(1, 1, 1, [0])
++            from_layout: gl.constexpr = gl.BlockedLayout([1], [64], [WARPS], [0])
++            byte = gl.arange(0, 256, layout=from_layout).to(gl.uint8)
++            vals = _e4m3fn_as_f32_scaled_down(byte.to(gl.float8e4nv, bitcast=True))
++            lookup = gl.allocate_shared_memory(gl.float32, (256,), lt, vals)
++        else:
++            lookup = None
++        qk: gl.constexpr = AMDMFMALayout(2, [16, 16, 4], True, [WARPS, 1])
++        pv: gl.constexpr = AMDMFMALayout(2, [16, 16, 4], True, [WARPS // WAVE_COLS, WAVE_COLS])
++        score_rows: gl.constexpr = gl.SliceLayout(1, qk)
++        product_rows: gl.constexpr = gl.SliceLayout(1, pv)
++        p_operand: gl.constexpr = gl.DotOperandLayout(0, pv, 1)
++        v_operand: gl.constexpr = gl.DotOperandLayout(1, pv, 1)
++
++        h = gl.arange(0, ROWS, layout=score_rows)
++        global_head=h_base+h
++        query=global_head//6-q_base
++        real_head=global_head<h_stop
++        head=global_head//6*12+group*6+global_head%6
++        length = gl.load(LENS + query, real_head, 0)
++        count = gl.load(SPLITS + query, real_head, 1)
++        size = gl.cdiv(length, count * 32) * 32
++        row_start = split * size
++        row_end = gl.minimum(length, row_start + size)
++        valid = real_head & (row_start < row_end)
++
++        token_col = gl.arange(0, 32, layout=gl.SliceLayout(0, qk))
++        v_tokens = gl.arange(0, 32, layout=gl.SliceLayout(1, v_operand))
++        v_feat = feature_tile * width + gl.arange(0, width, layout=gl.SliceLayout(0, v_operand))
++        offset = gl.load(INDPTR)
++        maximum = gl.full((ROWS,), float("-inf"), gl.float32, score_rows)
++        normalizer = gl.full((ROWS,), 0, gl.float32, score_rows)
++        acc = gl.full((ROWS, width), 0, gl.float32, pv)
++
++        # The intersecting complete tiles require no per-query range or tail checks.
++        middle_start = gl.minimum(gl.maximum(first_common, first_live), last_live)
++        # All four paths begin with the root at physical suffix slot zero.
++        middle_end = gl.maximum(middle_start, gl.minimum(last_common, (prefix + 1)//32*32))
++        for phase in gl.static_range(3):
++            if phase == 0:
++                lo, hi = first_live, middle_start
++            elif phase == 1:
++                lo, hi = middle_start, middle_end
++            else:
++                lo, hi = middle_end, last_live
++            if phase == 1:
++                score_row = score_base + h
++                feat = group * 256 + v_feat
++                origin0 = gl.load(AFFINE + split * 3)
++                boundary = gl.load(AFFINE + split * 3 + 1)
++                origin1 = gl.load(AFFINE + split * 3 + 2)
++                direct = origin0 != -2147483648
++                first_end = gl.where(direct, gl.minimum(hi, gl.maximum(lo, boundary // 32 * 32)), lo)
++                second_begin = gl.where(direct, gl.minimum(hi, gl.maximum(lo, gl.cdiv(boundary, 32) * 32)), hi)
++                for section in gl.static_range(3):
++                    if section == 0:
++                        begin, end, origin = lo, first_end, origin0
++                    elif section == 1:
++                        begin, end, origin = first_end, second_begin, 0
++                    else:
++                        begin, end, origin = second_begin, hi, origin1
++                    maximum, normalizer, acc = _complete_range(
++                        LOGITS, V, INDEX, offset, score_row, token_col, v_tokens, feat,
++                        real_head & (row_start < row_end), maximum, normalizer, acc,
++                        begin, end, origin, product_rows, p_operand,
++                        FOLD_V_EXPONENT, lookup, PREFETCH if section != 1 else 2, section != 1, AFFINE_ADDR, score_pitch,
++                        VEC, group * 256 + feature_tile * width, WIDTH, v_operand, "", "",
++                    )
++            else:
++                for n in range(lo, hi, 32):
++                    score_col = n + token_col
++                    positions = n + v_tokens
++                    active = valid & (row_start <= n) & (n < row_end)
++                    score_mask = active[:, None] & (score_col[None, :] < row_end[:, None])
++                    slot_mask = positions < last_live
++                    if n + 32 > prefix + 1:
++                        path_pos = score_col[None, :] - prefix
++                        use_path = score_mask & (path_pos >= 0) & (path_pos < TREE_WIDTH)
++                        ancestor = gl.load(PATHS + query[:,None]*TREE_WIDTH + path_pos, use_path, 0)
++                        physical = gl.where(use_path, prefix + ancestor, score_col[None,:])
++                        score_offset = (physical // 32 * score_pitch + score_base
++                                        + h[:, None]) * 32 + physical % 32
++                    else:
++                        score_offset = (n // 32 * score_pitch + score_base
++                                        + h[:, None]) * 32 + token_col[None, :]
++                    raw = buffer_load(LOGITS, score_offset, score_mask, float("-inf"))
++                    slots = gl.load(INDEX + offset + positions, slot_mask, 0).to(gl.int32)
++                    encoded = buffer_load(
++                        V, slots[:, None] * 512 + group * 256 + v_feat[None, :],
++                        slot_mask[:, None], 0.,
++                    )
++                    values = _load_operand(encoded, FOLD_V_EXPONENT, lookup)
++                    next_max = gl.maximum(gl.max(raw, 1), maximum)
++                    scale = gl.exp(maximum - next_max)
++                    prob = gl.exp(raw - next_max[:, None])
++                    scaled = acc * gl.convert_layout(scale, product_rows)[:, None]
++                    weights = _pv_weights(prob, p_operand, FOLD_V_EXPONENT)
++                    updated = mfma(weights, values, scaled)
++                    next_sum = normalizer * scale + gl.sum(prob, 1)
++
++                    if n + 32 > prefix + 1:
++                        for i in gl.static_range(4):
++                            if (q_base+i)*6 < h_stop:
++                                start, end = _bounds(LENS, SPLITS, split, i)
++                                if (start <= n) & (n < end):
++                                    live = positions < end
++                                    path_pos = positions - prefix
++                                    use_path = live & (path_pos >= 0) & (path_pos < TREE_WIDTH)
++                                    ancestor = gl.load(PATHS + i*TREE_WIDTH + path_pos, use_path, 0)
++                                    mapped = gl.where(use_path, prefix + ancestor, positions)
++                                    selected = gl.load(INDEX + offset + mapped, live, 0).to(gl.int32)
++                                    enc = buffer_load(
++                                        V, selected[:,None]*512 + group*256 + v_feat[None,:],
++                                        live[:,None], 0.,
++                                    )
++                                    corrected = mfma(weights, _load_operand(enc, FOLD_V_EXPONENT, lookup), scaled)
++                                    own = gl.convert_layout(query == i, product_rows)
++                                    updated = gl.where(own[:,None], corrected, updated)
++                    elif (first_partial <= n) & (n <= last_partial):
++                        for i in gl.static_range(4):
++                            if (q_base+i)*6 < h_stop:
++                                start, end = _bounds(LENS, SPLITS, split, i)
++                                if (start <= n) & (n < end) & (end < n + 32):
++                                    safe_values = gl.where(positions[:, None] < end, values, 0.)
++                                    corrected = mfma(weights, safe_values, scaled)
++                                    own = gl.convert_layout(query == i, product_rows)
++                                    updated = gl.where(own[:, None], corrected, updated)
++                    active_product = gl.convert_layout(active, product_rows)
++                    acc = gl.where(active_product[:, None], updated, acc)
++                    normalizer = gl.where(active, next_sum, normalizer)
++                    maximum = gl.where(active, next_max, maximum)
++
++        result = acc / gl.convert_layout(normalizer, product_rows)[:, None]
++        out_head = gl.convert_layout(head, product_rows)
++        out_valid = gl.convert_layout(valid, product_rows)
++        d = feature_tile * width + gl.arange(0, width, layout=gl.SliceLayout(0, pv))
++        gl.store(PART + ((out_head[:, None] * NS + split) * 256 + d[None, :]), result, out_valid[:, None])
++        if feature_tile == 0:
++            gl.store(LSE + head * NS + split, maximum + gl.log(normalizer), valid)
+--- /dev/null
++++ b/python/sglang/kernels/ops/kvcache/gfx90a_single_folded_value.py
+@@ -0,0 +1,80 @@
++"""Lossless folded FP16 V for one band-major target layer."""
++from __future__ import annotations
++
++import weakref
++
++import torch
++import triton
++import triton.language as tl
++
++
++_views = weakref.WeakValueDictionary()
++
++
++@triton.jit
++def _fold(code):
++    bits = code.to(tl.uint16)
++    mag = bits & 127
++    converted = ((bits & 128) << 8) | tl.where(mag == 127, 0x7e00, mag << 7)
++    return converted.to(tl.uint16).to(tl.float16, bitcast=True)
++
++
++@triton.jit
++def _refresh(Raw, Half, Slots, Lengths,
++             CAPACITY: tl.constexpr, COUNT: tl.constexpr, MASK_WIDTH: tl.constexpr,
++             FULL: tl.constexpr, BLOCK: tl.constexpr):
++    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
++    if FULL:
++        p = i
++        valid = i < CAPACITY * 512
++    else:
++        row = i // 512
++        if MASK_WIDTH:
++            limit = tl.load(Lengths + row // MASK_WIDTH, row < COUNT, 0)
++            live = (row < COUNT) & (row % MASK_WIDTH < limit)
++        else:
++            live = row < COUNT
++        slot = tl.load(Slots + row, live, -1)
++        valid = live & (slot >= 0) & (slot < CAPACITY)
++        p = slot.to(tl.int32)*512 + i % 512
++    values = tl.load(Raw + p, valid, 0)
++    tl.store(Half + p, _fold(values), valid)
++
++
++class ValueView:
++    def __init__(self, pool, index):
++        self.pool = weakref.ref(pool)
++        self.index = index
++        self.raw = pool.v_buffer[index]
++        self.half = torch.empty_like(self.raw, dtype=torch.float16)
++        self.refresh()
++        _views[self.raw.data_ptr()] = self
++
++    def refresh(self, slots=None, prefix=None):
++        cap = self.raw.shape[0]
++        count = cap if slots is None else slots.numel()
++        if count == 0:
++            return
++        if slots is not None and slots.device != self.raw.device:
++            slots = slots.to(self.raw.device, non_blocking=True)
++        if slots is not None and not slots.is_contiguous():
++            slots = slots.contiguous()
++        if prefix is not None and not prefix.is_contiguous():
++            prefix = prefix.contiguous()
++        width = 0 if prefix is None else slots.shape[1]
++        block = 4096 if slots is None else 512
++        _refresh[(triton.cdiv(count*512, block),)](
++            self.raw, self.half, slots, prefix, cap, count, width, slots is None, block,
++            num_warps=4,
++        )
++
++
++def expanded(value):
++    view = _views.get(value.data_ptr())
++    if view is None:
++        return None
++    pool = view.pool()
++    # Direct layer-transfer writes bypass the normal refresh hooks.
++    if pool is not None and getattr(pool, "layer_transfer_counter", None) is None:
++        return view.half
++    return None
