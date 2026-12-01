@@ -1,0 +1,39 @@
+{
+  "hardware": "Two AMD Instinct MI210 (gfx90a)",
+  "parallel_requests": 1,
+  "model": "Qwen3.8 27B Huihui AWQ",
+  "kv_cache": "FP8 E4M3",
+  "context_capacity": 262144,
+  "kind": "real conversation replay",
+  "prompt_tokens": 283,
+  "output_tokens": 256,
+  "logprobs_requested": false,
+  "control": {
+    "cold": {
+      "cached_tokens": 0,
+      "ttft_s": 10.1061,
+      "decode_tokens_per_second": 34.4736,
+      "request_tokens_per_second": 14.626
+    },
+    "replays": {
+      "cached_tokens": 256,
+      "ttft_s": [
+        0.4405,
+        0.3741,
+        0.3742
+      ],
+      "decode_tokens_per_second": [
+        57.6326,
+        57.6107,
+        57.5793
+      ],
+      "median_decode_tokens_per_second": 57.6107
+    }
+  },
+  "optimized": {
+    "replay_completion": "timed out during SSE receive",
+    "socket_timeout_seconds": 120,
+    "complete_throughput_receipt": false
+  },
+  "near_full_window_acceptance": false
+}
