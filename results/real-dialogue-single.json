@@ -68,5 +68,53 @@
       ],
       "packed_key_and_folded_value_checked": true
     }
+  },
+  "output_parity_replay": {
+    "logprobs_requested": true,
+    "bit_exact_phases": 4,
+    "matched_fields": [
+      "token_ids",
+      "logprobs",
+      "top5",
+      "prompt_tokens",
+      "completion_tokens",
+      "cached_tokens"
+    ],
+    "control_decode_tokens_per_second": [
+      54.7289,
+      56.4096,
+      36.3361,
+      56.4162
+    ],
+    "optimized_decode_tokens_per_second": [
+      122.8633,
+      127.3759,
+      126.6673,
+      126.751
+    ],
+    "control_ttft_s": [
+      3.5753,
+      0.3664,
+      0.3625,
+      0.3626
+    ],
+    "optimized_ttft_s": [
+      3.0042,
+      0.3435,
+      0.3299,
+      0.3267
+    ],
+    "control_longest_sse_gap_s": [
+      0.0606,
+      0.0543,
+      2.5498,
+      0.2365
+    ],
+    "optimized_longest_sse_gap_s": [
+      0.0307,
+      0.0249,
+      0.0248,
+      0.2014
+    ]
   }
 }
