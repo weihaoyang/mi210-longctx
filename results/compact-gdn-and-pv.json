@@ -85,5 +85,48 @@
     "tp_ranks": 2,
     "health_http": 200,
     "near_full_conversation_throughput_measured": false
+  },
+  "singleton_pv_packed_byte_pairs": {
+    "prefix_tokens": 255106,
+    "coverage": "two physical ranks, six/seven-node target attention, five layouts and lengths",
+    "exhaustive_code_pairs_per_rank_and_mode": 65536,
+    "pair_modes_checked": 2,
+    "bit_exact_comparisons": 260,
+    "checked_tensors": 1040,
+    "geometry": {
+      "feature_width": 64,
+      "prefetch": 2
+    },
+    "ms_qk_pv_merge": [
+      {
+        "rank": 0,
+        "rows": 6,
+        "fp16_incumbent": 1.0852,
+        "scalar_byte_same_harness": 1.788,
+        "packed_byte": 1.4311
+      },
+      {
+        "rank": 0,
+        "rows": 7,
+        "fp16_incumbent": 1.1014,
+        "scalar_byte_same_harness": 1.8041,
+        "packed_byte": 1.4484
+      },
+      {
+        "rank": 1,
+        "rows": 6,
+        "fp16_incumbent": 1.0735,
+        "scalar_byte_same_harness": 1.7887,
+        "packed_byte": 1.4306
+      },
+      {
+        "rank": 1,
+        "rows": 7,
+        "fp16_incumbent": 1.0858,
+        "scalar_byte_same_harness": 1.8052,
+        "packed_byte": 1.4426
+      }
+    ],
+    "selected_storage_for_singleton": "folded FP16"
   }
 }
