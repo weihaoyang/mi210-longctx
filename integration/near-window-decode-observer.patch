@@ -1,0 +1,144 @@
+--- a/sglang/srt/managers/tokenizer_manager.py
++++ b/sglang/srt/managers/tokenizer_manager.py
+@@ -579,6 +579,11 @@
+     def init_running_status(self):
+         # Request states
+         self.rid_to_state: Dict[str, ReqState] = {}
++        self._near_window_decode = None
++        if os.getenv("SGLANG_NEAR_WINDOW_DECODE_METRICS") == "1":
++            from sglang.srt.observability.near_window_decode import NearWindowDecodeObserver
++
++            self._near_window_decode = NearWindowDecodeObserver()
+         self.event_loop = None
+         self.asyncio_tasks = set()
+ 
+@@ -2173,6 +2178,13 @@
+     ):
+         recv_obj.time_stats = unwrap_from_pickle(recv_obj.time_stats)
+         if isinstance(recv_obj, (BatchStrOutput, BatchTokenIDOutput)):
++            if self._near_window_decode is not None:
++                try:
++                    for summary in self._near_window_decode.on_batch(recv_obj, self.rid_to_state):
++                        logger.info("NearWindowDecode %s", json.dumps(summary, separators=(",", ":")))
++                except Exception as error:
++                    self._near_window_decode = None
++                    logger.warning("NearWindowDecode disabled after %s", type(error).__name__)
+             customized_info = unwrap_from_pickle(recv_obj.customized_info)
+         else:
+             customized_info = None
+--- /dev/null
++++ b/sglang/srt/observability/near_window_decode.py
+@@ -0,0 +1,113 @@
++"""Bounded counts and timings for live near-window token delivery."""
++
++from dataclasses import dataclass, field
++from time import perf_counter
++
++MIN_PROMPT = 250_000
++MAX_PROMPT = 260_000
++MAX_TRACKS = 8
++MAX_FRAMES = 4096
++
++
++@dataclass
++class DecodeTrack:
++    prompt: int
++    cached: int
++    created: float
++    frames: list[tuple[float, int]] = field(default_factory=list)
++    short_history: bool = False
++    other_active: bool = False
++
++    def update(self, when, count):
++        if self.frames and count < self.frames[-1][1]:
++            self.short_history = True
++            return
++        if count == 0 or (self.frames and count == self.frames[-1][1]):
++            return
++        if len(self.frames) < MAX_FRAMES:
++            self.frames.append((when, count))
++        else:
++            self.short_history = True
++            self.frames[-1] = (when, count)
++
++    def report(self):
++        first, first_count = self.frames[0]
++        last, last_count = self.frames[-1]
++        duration = last - first
++        return dict(
++            prompt_tokens=self.prompt,
++            cached_tokens=self.cached,
++            cold=self.cached == 0,
++            completion_tokens=last_count,
++            first_frame_tokens=first_count,
++            ttft_seconds=first - self.created,
++            decode_seconds=duration,
++            decode_tokens_per_second=(last_count - first_count) / duration if duration > 0 else None,
++        )
++
++
++class NearWindowDecodeObserver:
++    def __init__(self):
++        self.tracks = {}
++
++    def on_batch(self, batch, states, *, now=None):
++        # Short-only batches avoid a clock read and never allocate tracking state.
++        if not self.tracks and not any(MIN_PROMPT <= n <= MAX_PROMPT for n in batch.prompt_tokens):
++            return []
++        when = perf_counter() if now is None else now
++        for key in tuple(self.tracks):
++            if key not in states:
++                self.tracks.pop(key)
++        terminal = {}
++        for i, key in enumerate(batch.rids):
++            prompt = batch.prompt_tokens[i]
++            if not MIN_PROMPT <= prompt <= MAX_PROMPT:
++                continue
++            existing = states.get(key)
++            if existing is None or not getattr(existing.obj, "stream", False):
++                continue
++            count = batch.completion_tokens[i]
++            track = self.tracks.get(key)
++            if track is None:
++                if not count or len(self.tracks) >= MAX_TRACKS:
++                    continue
++                track = self.tracks[key] = DecodeTrack(
++                    prompt, batch.cached_tokens[i], existing.time_stats.created_time
++                )
++            track.update(when, count)
++            reason = batch.finished_reasons[i]
++            if reason is not None:
++                terminal[key] = reason.get("type") in ("length", "stop") if isinstance(reason, dict) else False
++        for track in self.tracks.values():
++            track.other_active |= len(states) != 1
++
++        reports = []
++        if len(self.tracks) == MAX_TRACKS and terminal and all(terminal.values()):
++            shared = self._overlap(tuple(self.tracks.values()))
++            if shared is not None:
++                reports.append(shared)
++        for key, completed in terminal.items():
++            track = self.tracks.pop(key)
++            if completed and track.frames:
++                report = track.report()
++                report["kind"] = "request"
++                report["single_at_output_handoffs"] = not track.other_active
++                report["count_consistent"] = not track.short_history
++                reports.append(report)
++        return reports
++
++    @staticmethod
++    def _overlap(tracks):
++        if any(track.short_history or len(track.frames) < 2 for track in tracks):
++            return None
++        start = max(track.frames[0][0] for track in tracks)
++        end = min(track.frames[-1][0] for track in tracks)
++        if start >= end:
++            return None
++        requests = []
++        for track in tracks:
++            low = max(count for when, count in track.frames if when <= start)
++            high = max(count for when, count in track.frames if when <= end)
++            requests.append(dict(prompt_tokens=track.prompt, cached_tokens=track.cached,
++                                 overlap_tokens=high-low, decode_tokens_per_second=(high-low)/(end-start)))
++        return dict(kind="overlap", count=len(tracks), overlap_seconds=end-start, requests=requests)

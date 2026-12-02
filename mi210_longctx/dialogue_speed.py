@@ -107,7 +107,7 @@ def stream(base_url, input_ids, limit, timeout, *, verify_output=False, frame_ti
     return reports[0]
 
 
-def token_inputs(model, records, min_input_tokens):
+def token_inputs(model, records, min_input_tokens, max_input_tokens=None):
     tokenizer = None
     if any(record.get("input_ids") is None for record in records):
         from transformers import AutoTokenizer
@@ -124,6 +124,8 @@ def token_inputs(model, records, min_input_tokens):
             raise ValueError("Archive must provide a conversation or valid token IDs")
         if len(ids) < min_input_tokens:
             raise ValueError(f"Archive input has {len(ids)} tokens, below the requested {min_input_tokens}")
+        if max_input_tokens is not None and len(ids) > max_input_tokens:
+            raise ValueError(f"Archive input has {len(ids)} tokens, above the requested {max_input_tokens}")
         inputs.append(ids)
     return inputs
 
@@ -132,12 +134,22 @@ def input_digest(ids):
     return sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest()
 
 
-def measure(base_url, model, archive, limit, repeats, timeout, *, verify_output=False, min_input_tokens=1):
+def require_uncached(reports):
+    for index, report in enumerate(reports, 1):
+        cached = report.get("cached_tokens")
+        if type(cached) is not int or cached != 0:
+            raise ValueError(f"Request {index} did not report a fully cold first pass (cached_tokens={cached!r})")
+
+
+def measure(base_url, model, archive, limit, repeats, timeout, *,
+            verify_output=False, min_input_tokens=1, max_input_tokens=None, require_cold_first=False):
     record = json.loads(Path(archive).read_text(encoding="utf-8-sig"))
-    ids, = token_inputs(model, [record], min_input_tokens)
+    ids, = token_inputs(model, [record], min_input_tokens, max_input_tokens)
     rows = []
     for index in range(repeats + 1):
         row = stream(base_url, ids, limit, timeout, verify_output=verify_output)
+        if index == 0 and require_cold_first:
+            require_uncached([row])
         rows.append(dict(repetition=index, **row))
     return {
         "input_sha256": input_digest(ids),
@@ -164,7 +176,8 @@ def overlap_rates(frames_by_request):
 
 
 def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *,
-                  verify_output=False, min_input_tokens=1, atomic_admission=False):
+                  verify_output=False, min_input_tokens=1, max_input_tokens=None,
+                  require_cold_first=False, atomic_admission=False):
     source = Path(archive).read_text(encoding="utf-8-sig")
     try:
         records = json.loads(source)
@@ -174,7 +187,7 @@ def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *
         records = records.get("requests")
     if not isinstance(records, list) or len(records) != parallel:
         raise ValueError("Supply exactly one archive record per concurrent request")
-    inputs = token_inputs(model, records, min_input_tokens)
+    inputs = token_inputs(model, records, min_input_tokens, max_input_tokens)
     digests = [input_digest(ids) for ids in inputs]
     if len(set(digests)) != parallel:
         raise ValueError("Each concurrent request must have distinct input token IDs")
@@ -194,6 +207,8 @@ def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *
                 reports, frames = stream_requests(base_url, inputs, limit, timeout, verify_output=verify_output)
             else:
                 reports, frames = zip(*workers.map(run, inputs), strict=True)
+            if index == 0 and require_cold_first:
+                require_uncached(reports)
             seconds, rates = overlap_rates(frames)
             phases.append({
                 "repetition": index,
@@ -221,6 +236,9 @@ def main():
     parser.add_argument("--atomic-admission", action="store_true",
                         help="Submit distinct inputs as one pretokenized SGLang batch")
     parser.add_argument("--min-input-tokens", type=int, default=1)
+    parser.add_argument("--max-input-tokens", type=int, help="Reject archives above this length before sending")
+    parser.add_argument("--require-cold-first", action="store_true",
+                        help="Require every first-pass response to report zero cached prompt tokens")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--timeout", type=float, default=900)
     parser.add_argument("--verify-output", action="store_true", help="Hash token IDs, logprobs and top-5")
@@ -229,7 +247,14 @@ def main():
         parser.error("Token limits, parallel requests, repeats, and timeout must be positive")
     if args.atomic_admission and args.parallel < 2:
         parser.error("--atomic-admission requires at least two concurrent requests")
-    options = {"verify_output": args.verify_output, "min_input_tokens": args.min_input_tokens}
+    if args.max_input_tokens is not None and args.max_input_tokens < args.min_input_tokens:
+        parser.error("--max-input-tokens must be at least --min-input-tokens")
+    options = {
+        "verify_output": args.verify_output,
+        "min_input_tokens": args.min_input_tokens,
+        "max_input_tokens": args.max_input_tokens,
+        "require_cold_first": args.require_cold_first,
+    }
     destination = (args.base_url, args.model, args.archive)
     settings = (args.max_new_tokens, args.repeats, args.timeout)
     if args.parallel == 1:
