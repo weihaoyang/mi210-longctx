@@ -1,0 +1,197 @@
+--- /dev/null
++++ b/python/sglang/kernels/ops/speculative/gfx90a_verify_packet.py
+@@ -0,0 +1,71 @@
++"""Share one rank-zero EAGLE acceptance broadcast and one metadata launch."""
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++
++_enabled = torch.version.hip is not None and os.getenv("MI210_GFX90A_VERIFY_PACKET") == "1"
++
++
++def eligible(token_count, depth, seq_lens, logits):
++    return (
++        _enabled
++        and token_count in (6, 7)
++        and depth == 4
++        and 1 <= seq_lens.numel() <= 8
++        and seq_lens.is_cuda
++        and seq_lens.dtype in (torch.int32, torch.int64)
++        and seq_lens.is_contiguous()
++        and logits.ndim == 2
++        and logits.shape[0] == seq_lens.numel() * token_count
++    )
++
++
++@triton.jit(do_not_specialize=["predicted", "accepted", "total"])
++def _initialize(P, predicted, accepted, total):
++    # At most 8 requests of 7 predicted, 4 accepted and 1 count.
++    i = tl.arange(0, 128)
++    initial = tl.where((i >= predicted) & (i < predicted + accepted), -1, 0)
++    tl.store(P + i, initial, i < total)
++
++
++def allocate(batch, nodes, depth, device):
++    predicted = batch * nodes
++    accepted = batch * depth
++    total = predicted + accepted + batch
++    packet = torch.empty((total,), dtype=torch.int32, device=device)
++    _initialize[(1,)](packet, predicted, accepted, total, num_warps=1)
++    return (packet, packet[:predicted], packet[predicted:predicted+accepted].view(batch, depth),
++            packet[predicted+accepted:])
++
++
++@triton.jit(do_not_specialize=["batch"])
++def _finish(P, A, L, SEQ, BONUS, NEW, batch, DEPTH: tl.constexpr):
++    i = tl.arange(0, 16)
++    live = i < batch
++    count = tl.load(L + i, live, 1)
++    node = tl.load(A + i * DEPTH + count - 1, live, 0)
++    root = tl.load(P + node, live, 0)
++    before = tl.load(SEQ + i, live, 0)
++    tl.store(BONUS + i, root, live)
++    tl.store(NEW + i, before + count, live)
++
++
++def finish(predict, accept_index, accept_lens, seq_lens):
++    bonus = torch.empty_like(accept_lens, dtype=torch.int32)
++    seq_after = torch.empty_like(seq_lens)
++    _finish[(1,)](predict, accept_index, accept_lens, seq_lens, bonus, seq_after,
++                   seq_lens.numel(), accept_index.shape[1], num_warps=1)
++    return bonus, seq_after
++
++
++def broadcast(packet, tp_group):
++    native = tp_group.pynccl_comm
++    if native is not None and native.available and tp_group.world_size == 2:
++        # The packet and downstream consumers all use the current device stream.
++        with native.change_state(enable=True):
++            native.broadcast(packet, src=0)
++    else:
++        tp_group.broadcast(packet, src=0)
+--- a/python/sglang/srt/speculative/eagle_utils.py
++++ b/python/sglang/srt/speculative/eagle_utils.py
+@@ -7,6 +7,7 @@
+ 
+ import torch
+ 
++from sglang.kernels.ops.speculative import gfx90a_verify_packet
+ from sglang.kernels.ops.speculative.spec_tree import (
+     sgl_build_tree_kernel_efficient_triton,
+     verify_tree_greedy_kernel_triton,
+@@ -718,12 +719,23 @@
+         grammar_mask.apply(next_token_logits)
+ 
+     candidates = verify_input.draft_token.reshape(bs, verify_input.draft_token_num)
+-    predict_shape = list(next_token_logits.shape)[:-1]
+-    predict = torch.zeros(predict_shape, dtype=torch.int32, device=device).flatten()
+-    accept_index = torch.full(
+-        (bs, verify_input.max_tree_depth), -1, dtype=torch.int32, device=device
+-    )
+-    num_correct_drafts = torch.empty((bs,), dtype=torch.int32, device=device)
++    broadcast_packet = None
++    if (
++        verify_input.ragged_verify_layout is None
++        and gfx90a_verify_packet.eligible(
++            verify_input.draft_token_num, verify_input.max_tree_depth, batch.seq_lens, next_token_logits,
++        )
++    ):
++        broadcast_packet, predict, accept_index, num_correct_drafts = gfx90a_verify_packet.allocate(
++            bs, verify_input.draft_token_num, verify_input.max_tree_depth, device,
++        )
++    else:
++        predict_shape = list(next_token_logits.shape)[:-1]
++        predict = torch.zeros(predict_shape, dtype=torch.int32, device=device).flatten()
++        accept_index = torch.full(
++            (bs, verify_input.max_tree_depth), -1, dtype=torch.int32, device=device
++        )
++        num_correct_drafts = torch.empty((bs,), dtype=torch.int32, device=device)
+ 
+     # Sample tokens
+     target_predict = None
+@@ -753,9 +765,12 @@
+                 else get_tp_group()
+             )
+             if tp_group.world_size > 1:
+-                tp_group.broadcast(predict, src=0)
+-                tp_group.broadcast(accept_index, src=0)
+-                tp_group.broadcast(num_correct_drafts, src=0)
++                if broadcast_packet is not None:
++                    gfx90a_verify_packet.broadcast(broadcast_packet, tp_group)
++                else:
++                    tp_group.broadcast(predict, src=0)
++                    tp_group.broadcast(accept_index, src=0)
++                    tp_group.broadcast(num_correct_drafts, src=0)
+     else:
+         from sgl_kernel import (
+             top_k_renorm_prob,
+--- a/python/sglang/srt/speculative/eagle_worker_common.py
++++ b/python/sglang/srt/speculative/eagle_worker_common.py
+@@ -6,6 +6,7 @@
+ 
+ import torch
+ 
++from sglang.kernels.ops.speculative import gfx90a_verify_packet
+ from sglang.kernels.ops.speculative.cache_locs import (
+     assign_draft_cache_locs_contiguous,
+ )
+@@ -622,7 +623,19 @@
+         accept_lens,
+         accept_index,
+     ) = eagle_sample(verify_input, batch, logits_output, grammar_mask)
+-    new_seq_lens = batch.seq_lens + accept_lens
++    fused_metadata = (
++        not batch.forward_mode.is_idle()
++        and verify_input.ragged_verify_layout is None
++        and gfx90a_verify_packet.eligible(
++            num_draft_tokens, verify_input.max_tree_depth, batch.seq_lens, logits_output.next_token_logits,
++        )
++    )
++    if fused_metadata:
++        bonus_tokens, new_seq_lens = gfx90a_verify_packet.finish(
++            predict, accept_index, accept_lens, batch.seq_lens,
++        )
++    else:
++        new_seq_lens = batch.seq_lens + accept_lens
+     clear_unaccepted_c128 = getattr(
+         token_to_kv_pool_allocator.get_kvcache(),
+         "clear_unaccepted_c128_draft_states",
+@@ -645,20 +658,21 @@
+         num_draft_tokens,
+     )
+ 
+-    if not batch.forward_mode.is_idle():
+-        accept_tokens = predict[accept_index]
+-        bonus_tokens = torch.empty_like(accept_lens, dtype=torch.int32)
+-        # stride = accept_tokens per-req width = accept_index.shape[1]
+-        # (spec_steps + 1); NOT num_draft_tokens, wrong for topk > 1 trees.
+-        fill_bonus_tokens_func(
+-            accept_tokens,
+-            accept_lens,
+-            bonus_tokens,
+-            accept_index.shape[1],
+-            bs,
+-        )
+-    else:
+-        bonus_tokens = torch.empty((0,), device=device, dtype=torch.int32)
++    if not fused_metadata:
++        if not batch.forward_mode.is_idle():
++            accept_tokens = predict[accept_index]
++            bonus_tokens = torch.empty_like(accept_lens, dtype=torch.int32)
++            # stride = accept_tokens per-req width = accept_index.shape[1]
++            # (spec_steps + 1); NOT num_draft_tokens, wrong for topk > 1 trees.
++            fill_bonus_tokens_func(
++                accept_tokens,
++                accept_lens,
++                bonus_tokens,
++                accept_index.shape[1],
++                bs,
++            )
++        else:
++            bonus_tokens = torch.empty((0,), device=device, dtype=torch.int32)
+ 
+     if batch.return_logprob and not batch.forward_mode.is_idle():
+         compute_spec_logprobs(batch, logits_output, predict, accept_index=accept_index)

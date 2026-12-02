@@ -1,0 +1,368 @@
+{
+  "physical_mi210": 2,
+  "final_variant_checked_tensors": 1280,
+  "timer_unit": "microseconds per iteration of verifier, broadcast and metadata on the device stream",
+  "columns": [
+    "production triple RCCL broadcast with split metadata",
+    "one RCCL broadcast with fused metadata",
+    "native current-stream RCCL with fused metadata"
+  ],
+  "inputs": "Archived draft candidate IDs, recorded output IDs and divergent non-authoritative rank",
+  "bounds": "Two tree widths, one/two/four/eight requests, one to four accepted tokens, int32 and int64 lengths",
+  "production_optimization_deployed": false,
+  "end_to_end_replay": false,
+  "dynamic_shape_kernel_results": [
+    {
+      "rank": 0,
+      "width": 6,
+      "batch": 1,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        600.3412806118528,
+        362.4328625543664,
+        278.93205212118727
+      ],
+      "stream_us": [
+        685.685952504476,
+        373.58490626017254,
+        306.4560095469157
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "batch": 1,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        703.850365728916,
+        433.40616684872657,
+        335.5654383388658
+      ],
+      "stream_us": [
+        704.3431599934896,
+        433.9202642440796,
+        336.02813879648846
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "batch": 2,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        588.1289689568803,
+        352.54710383014753,
+        277.2311030033355
+      ],
+      "stream_us": [
+        686.3726774851481,
+        381.1466693878174,
+        303.6843140920003
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "batch": 2,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        705.0405523235289,
+        416.79354035295546,
+        332.81864792418975
+      ],
+      "stream_us": [
+        705.5265108744303,
+        417.26020971934,
+        333.2865039507548
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "batch": 4,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        603.0944593173141,
+        348.4499587405783,
+        277.7863434554699
+      ],
+      "stream_us": [
+        694.1560109456381,
+        369.1848913828532,
+        301.9842902819316
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "batch": 4,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        712.8998646900678,
+        402.9230306817529,
+        330.6219368823804
+      ],
+      "stream_us": [
+        713.3848667144775,
+        403.3801555633545,
+        331.1748305956523
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "batch": 8,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        600.8558460356047,
+        377.40134333337966,
+        278.98456270728883
+      ],
+      "stream_us": [
+        672.8825569152832,
+        392.4384117126465,
+        301.97763442993164
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "batch": 8,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        691.6635611560196,
+        428.28667938010767,
+        330.8585097935672
+      ],
+      "stream_us": [
+        692.149798075358,
+        428.7535746892293,
+        331.31317297617596
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "batch": 1,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        610.6465104191253,
+        350.22056302598986,
+        276.7478023694518
+      ],
+      "stream_us": [
+        677.8075695037842,
+        371.0065682729085,
+        303.12929550806683
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "batch": 1,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        696.7774364359988,
+        406.21526083365706,
+        330.54528224359575
+      ],
+      "stream_us": [
+        697.2631613413492,
+        406.6768487294515,
+        332.228163878123
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "batch": 2,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        603.4603332712626,
+        352.4608522032698,
+        278.6773645008604
+      ],
+      "stream_us": [
+        628.5554965337118,
+        378.46330801645917,
+        288.57584794362384
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "batch": 2,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        646.3902924830714,
+        412.00631433942664,
+        315.75670921786997
+      ],
+      "stream_us": [
+        646.9178994496664,
+        412.4968846638997,
+        316.229780515035
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "batch": 4,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        655.789248412475,
+        385.454635155232,
+        309.7884376378109
+      ],
+      "stream_us": [
+        656.2946240107218,
+        385.8800729115804,
+        310.26474634806317
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "batch": 4,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        603.7105922587216,
+        348.901509520753,
+        281.1594167724252
+      ],
+      "stream_us": [
+        638.2389068603516,
+        354.8247416814168,
+        283.0791274706523
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "batch": 8,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        594.7875833953731,
+        351.4026053987133,
+        290.051687140173
+      ],
+      "stream_us": [
+        605.7960987091064,
+        351.8299659093221,
+        290.6780044237773
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "batch": 8,
+      "comparisons": 80,
+      "accepted_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "host_us": [
+        607.7780635678209,
+        347.71480325919885,
+        289.3453444509457
+      ],
+      "stream_us": [
+        608.2286437352499,
+        348.14802805582684,
+        289.7775173187256
+      ]
+    }
+  ]
+}
