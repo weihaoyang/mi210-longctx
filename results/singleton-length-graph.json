@@ -1,0 +1,315 @@
+{
+  "scope": "CPU test of the patched runner methods, and two physical MI210 archived attention-operator graph replays. No complete model was started.",
+  "minimum_kv_tokens": 250000,
+  "operator_comparisons": 112,
+  "runner": {
+    "capture_variants": 5,
+    "extra_singleton_graphs": 1,
+    "checks": [
+      "near-window boundary",
+      "host-only length",
+      "regular verify fallback",
+      "multi-request fallback",
+      "draft-mode exclusion",
+      "capture context reset"
+    ],
+    "full_model_started": false
+  },
+  "cases": [
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.370274066925049,
+      "selected_ms": 5.299083471298218
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.346004009246826,
+      "selected_ms": 5.271443128585815
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "prefix": 32768,
+      "selected_long": false,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 0.8097751140594482,
+      "selected_ms": 0.808475136756897
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive-return",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.369503974914551,
+      "selected_ms": 5.297993421554565
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.455204486846924,
+      "selected_ms": 5.357514142990112
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.440324544906616,
+      "selected_ms": 5.3371641635894775
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "prefix": 32768,
+      "selected_long": false,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 0.8462953865528107,
+      "selected_ms": 0.8454553782939911
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive-return",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.456345081329346,
+      "selected_ms": 5.356974124908447
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.36369514465332,
+      "selected_ms": 5.294605255126953
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.34238600730896,
+      "selected_ms": 5.2716755867004395
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "prefix": 32768,
+      "selected_long": false,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 0.8125308752059937,
+      "selected_ms": 0.8119609355926514
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive-return",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.363016128540039,
+      "selected_ms": 5.294316291809082
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.453006982803345,
+      "selected_ms": 5.3411171436309814
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.4441375732421875,
+      "selected_ms": 5.310927391052246
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "prefix": 32768,
+      "selected_long": false,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 0.8690811991691589,
+      "selected_ms": 0.8702512383460999
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive-return",
+      "prefix": 255106,
+      "selected_long": true,
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "baseline_ms": 5.450907945632935,
+      "selected_ms": 5.341287612915039
+    }
+  ],
+  "extra_device_bytes_for_operator_long_graph": [
+    111149056,
+    111149056,
+    111149056,
+    111149056
+  ],
+  "live_deployment": false
+}

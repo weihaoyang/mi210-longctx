@@ -87,3 +87,9 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 运行 `python -m mi210_longctx.awq_tile_screen CHECKPOINT --groups-per-projection 4` 可在 CPU 上检查原 AWQ 权重，按组比较每个原码与所配零点。原模型的 400 个投影各取中间四组、检查全部输出列，共覆盖 7,798,784 个 16×16 块。样本中没有整块为零。去掉采样参数会尝试完整读取检查点。[汇总](../results/awq-exact-zero-tiles.json)
 
 `python -m mi210_longctx.check_admission` 只通过 GET 检查后端 KV 和 EAGLE 预留、兼容桥槽位及网关长请求上限。用于确认八路切换后的容量条件。
+
+## 按 KV 长度选择单路验证图
+
+先应用 `singleton-affine-and-folded-v.patch` 和 `fuse-singleton-root-builder.patch`，再应用 `singleton-length-graph.patch`。设置 `MI210_GFX90A_SINGLETON_LENGTH_GRAPH=1` 后，符合双 MI210、六或七节点 EAGLE 目标验证条件时，只额外捕获一张单路长窗图。原有两个优化开关仍分别控制 K 和 V。已有 CPU 长度达到 250,000 token 才选择长窗图。短窗、八路、其他图类型和缺少 CPU 长度的情况使用原图，选择时无需读取 GPU 标量。
+
+两张 MI210 的四次归档算子链近满窗从 5.364–5.455 ms 降到 5.295–5.358 ms，32K 保持原图。包括碎片和长短切换，共 112 个输出或中间张量逐位一致。额外算子图观测约多占 106 MiB/卡，整模型启动和端到端吞吐仍待验证。[回执](../results/singleton-length-graph.json)

@@ -1,0 +1,159 @@
+--- a/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
++++ b/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
+@@ -78,6 +78,12 @@
+ from sglang.srt.model_executor.runner.flashinfer_autotune import (
+     maybe_flashinfer_autotune_speculative_draft,
+ )
++from sglang.srt.model_executor.runner.mi210_length_graph import (
++    LONG_WINDOW_VARIANT,
++    capture_long_window,
++    resolve_length_variant,
++    routing_enabled,
++)
+ from sglang.srt.model_executor.runner.shape_key import ShapeKey
+ from sglang.srt.model_executor.runner_backend.breakable_cuda_graph_backend import (
+     BreakableCudaGraphBackend,
+@@ -358,6 +364,25 @@
+                 "feature."
+             )
+ 
++        self.mi210_singleton_length_graph = (
++            routing_enabled()
++            and is_hip()
++            and not model_runner.is_draft_worker
++            and self.capture_forward_mode == ForwardMode.TARGET_VERIFY
++            and self.speculative_algorithm == "EAGLE"
++            and self.captured_req_width in (6, 7)
++            and 1 in self.capture_bs
++            and 1 not in self.compile_bs
++            and not self.dsa_dual_graph
++            and not self.ragged_verify_mode
++            and not self.enable_pdmux
++            and not self.enable_two_batch_overlap
++            and not self.require_mlp_sync
++            and model_runner.lora_manager is None
++            and get_parallel().attn_tp_size == 2
++            and torch.cuda.get_device_properties(self.device).gcnArchName.split(":")[0] == "gfx90a"
++        )
++
+         # Attention backend
+         self.max_bs = max(self.capture_bs)
+         self.max_num_token = self.max_bs * self.captured_req_width
+@@ -569,6 +594,13 @@
+             return "sparse"
+         return "dense" if max_kv_len <= self.dsa_index_topk else "sparse"
+ 
++    def _resolve_graph_variant(self, forward_batch: ForwardBatch):
++        if getattr(self, "mi210_singleton_length_graph", False):
++            length_variant = resolve_length_variant(forward_batch)
++            if length_variant is not None:
++                return length_variant
++        return self._resolve_lora_variant(forward_batch)
++
+     def _resolve_lora_variant(self, forward_batch: ForwardBatch):
+         if not getattr(self, "record_nolora_graph", False):
+             return None
+@@ -679,7 +711,7 @@
+         graph_key = self._make_graph_key(
+             cuda_graph_bs,
+             stream_idx=get_current_stream_idx() if self.enable_pdmux else None,
+-            variant_label=self._resolve_lora_variant(forward_batch),
++            variant_label=self._resolve_graph_variant(forward_batch),
+         )
+ 
+         is_bs_supported = (
+@@ -1109,6 +1141,11 @@
+                             self.capture_one_shape(
+                                 bs, forward, stream_idx, variant_label
+                             )
++                            if (bs == 1 and variant_label is None
++                                    and getattr(self, "mi210_singleton_length_graph", False)):
++                                with capture_long_window():
++                                    self.capture_one_shape(bs, forward, stream_idx, LONG_WINDOW_VARIANT)
++                                logger.info("gfx90a singleton long-window verify graph captured")
+                         else:
+                             self.capture_one_shape(
+                                 bs, forward, stream_idx, variant_label, dsa_variant
+@@ -1278,7 +1315,7 @@
+                 self.buffers.input_embeds[: self.raw_num_token].copy_(
+                     forward_batch.input_embeds
+                 )
+-            variant_label = self._resolve_lora_variant(forward_batch)
++            variant_label = self._resolve_graph_variant(forward_batch)
+             dsa_variant = self._resolve_dsa_variant(forward_batch)
+             stream_idx = get_current_stream_idx() if self.enable_pdmux else None
+             self._replay_graph_key = self._make_graph_key(
+@@ -1371,7 +1408,7 @@
+         if self.model_runner.hisparse_coordinator is not None:
+             self.model_runner.hisparse_coordinator.num_real_reqs.fill_(raw_bs)
+ 
+-        variant_label = self._resolve_lora_variant(forward_batch)
++        variant_label = self._resolve_graph_variant(forward_batch)
+         dsa_variant = self._resolve_dsa_variant(forward_batch)
+         stream_idx = get_current_stream_idx() if self.enable_pdmux else None
+         self._replay_graph_key = self._make_graph_key(
+--- a/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
++++ b/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
+@@ -410,8 +410,10 @@
+     half = None
+     if os.getenv("MI210_GFX90A_SINGLETON_FOLDED_V") == "1":
+         from sglang.kernels.ops.kvcache.gfx90a_single_folded_value import expanded
+-
+-        half = expanded(v)
++        from sglang.srt.model_executor.runner.mi210_length_graph import optimizations_allowed
++
++        if optimizations_allowed():
++            half = expanded(v)
+ 
+     grid = (2 * triton.cdiv(width * 6, 16), max_splits, 4)
+     if half is not None:
+@@ -467,7 +469,10 @@
+         splits=full.new_empty(width)
+         paths=full.new_empty((width,width))
+         cap=indices.numel()
++        from sglang.srt.model_executor.runner.mi210_length_graph import optimizations_allowed
++
+         use_affine = (os.getenv("MI210_GFX90A_SINGLETON_AFFINE_QK") == "1"
++                      and optimizations_allowed()
+                       and not getattr(backend, "_packed_k_active", False)
+                       and k.stride() == (512, 256, 1) and k.shape[0] * 128 < 2**31)
+         roots = None
+--- /dev/null
++++ b/sglang/srt/model_executor/runner/mi210_length_graph.py
+@@ -0,0 +1,36 @@
++"""Route an opt-in singleton target graph by the scheduler's CPU KV length."""
++
++from contextlib import contextmanager
++from contextvars import ContextVar
++import os
++
++LONG_WINDOW_VARIANT = "mi210-singleton-long"
++MIN_KV_TOKENS = 250_000
++_capture_long = ContextVar("mi210_singleton_long_graph", default=False)
++
++
++def routing_enabled():
++    return os.getenv("MI210_GFX90A_SINGLETON_LENGTH_GRAPH") == "1"
++
++
++def optimizations_allowed():
++    return not routing_enabled() or _capture_long.get()
++
++
++@contextmanager
++def capture_long_window():
++    previous = _capture_long.set(True)
++    try:
++        yield
++    finally:
++        _capture_long.reset(previous)
++
++
++def resolve_length_variant(forward_batch):
++    if forward_batch.batch_size != 1 or not forward_batch.forward_mode.is_target_verify():
++        return None
++    lengths = forward_batch.seq_lens_cpu
++    # The fallback must not add a device-to-host synchronization.
++    if lengths is None or lengths.device.type != "cpu" or lengths.numel() != 1:
++        return None
++    return LONG_WINDOW_VARIANT if lengths.item() >= MIN_KV_TOKENS else None
