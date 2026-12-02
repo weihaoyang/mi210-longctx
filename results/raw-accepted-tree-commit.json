@@ -1,0 +1,25 @@
+{
+  "fixture": "captured per-rank Qwen AWQ hidden and raw FP8 KV tensors; operator replay",
+  "physical_gpus": 2,
+  "cases": 12,
+  "exact_buffers": 418,
+  "seven_node_cases": 8,
+  "seven_node_old_graph_us": [
+    33.239,
+    41.319
+  ],
+  "seven_node_fused_graph_us": [
+    11.25,
+    13.362
+  ],
+  "seven_node_old_eager_us": [
+    608.528,
+    685.982
+  ],
+  "seven_node_fused_eager_us": [
+    137.54,
+    146.537
+  ],
+  "full_model_request": false,
+  "deployed": false
+}

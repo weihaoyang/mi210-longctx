@@ -95,3 +95,9 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 先应用 `singleton-affine-and-folded-v.patch` 和 `fuse-singleton-root-builder.patch`，再应用 `singleton-length-graph.patch`。设置 `MI210_GFX90A_SINGLETON_LENGTH_GRAPH=1` 后，符合双 MI210、六或七节点 EAGLE 目标验证条件时，只额外捕获一张单路长窗图。原有两个优化开关仍分别控制 K 和 V。已有 CPU 长度达到 250,000 token 才选择长窗图。短窗、八路、其他图类型和缺少 CPU 长度的情况使用原图，选择时无需读取 GPU 标量。
 
 两张 MI210 的四次归档算子链近满窗从 5.364–5.455 ms 降到 5.295–5.358 ms，32K 保持原图。包括碎片和长短切换，共 112 个输出或中间张量逐位一致。额外算子图观测约多占 106 MiB/卡，整模型启动和端到端吞吐仍待验证。[回执](../results/singleton-length-graph.json)
+
+## 原 FP8 KV 的接纳树提交
+
+在具备折叠 V 副本的双 MI210 实验树上应用 `raw-accepted-tree-commit.patch`，再设置 `MI210_GFX90A_RAW_TREE_COMMIT=1`。这条路径限单路六或七节点 EAGLE 树与 16 层 NHD FP8 KV。一个核完成所有接纳 KV 搬移、目标层折叠 V 更新、预测 ID 和隐藏态重排。其它缓存布局、校验模式及不支持的形状走原提交。
+
+两张 MI210 的 12 组算子回放中，418 个有效 KV、折叠 V、预测 ID 和隐藏态张量逐位一致。七节点的 HIP Graph 提交阶段从 33.24–41.32 μs 降到 11.25–13.36 μs。整模型速度仍待真实请求验证。[回放数据](../results/raw-accepted-tree-commit.json)
