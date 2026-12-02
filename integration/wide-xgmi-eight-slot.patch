@@ -1,0 +1,201 @@
+--- a/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py
++++ b/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py
+@@ -20,7 +20,7 @@
+     output_shape: tuple
+ 
+ 
+-@lru_cache(maxsize=5)
++@lru_cache(maxsize=8)
+ def _log(role):
+     logging.getLogger(__name__).info("gfx90a wide AWQ weight stream %s dispatched", role)
+ 
+@@ -39,8 +39,9 @@
+     return fn
+ 
+ 
+-def project(path, mode, activation, packed, metadata, k, n):
+-    out = activation.new_empty((8, n))
++def project(path, mode, activation, packed, metadata, k, n, out=None):
++    if out is None:
++        out = activation.new_empty((8, n))
+     ptrs = [t.data_ptr() for t in (activation, packed, metadata, out)]
+     stream = torch.cuda.current_stream(out.device).cuda_stream
+     status = bind(path, "linear")(mode, k, n, *ptrs, stream)
+@@ -74,3 +75,60 @@
+     rows = inputs.output_shape[0]
+     _log("prepacked down")
+     return out[:rows].view(inputs.output_shape)
++
++
++def try_direct_tp2(layer, inputs, comm, *, reduce=True):
++    """Write eight physical rows; only the live rows enter the collective."""
++    if (
++        STREAM_DIR is None or comm is None or not getattr(comm, "gfx90a_wide_fp16", False)
++        or comm.disabled or not torch.cuda.is_current_stream_capturing()
++    ):
++        return None
++    metadata = getattr(layer, "_gfx90a_awq_group_meta", None)
++    ordered = getattr(layer, "_gfx90a_awq_ordered", None)
++    half_pairs = getattr(layer, "_gfx90a_awq_half_pairs", False)
++    if metadata is None or ordered is None:
++        return None
++
++    if isinstance(inputs, PackedWideDown):
++        if not reduce:
++            return None
++        rows, n = inputs.output_shape
++        k = 8704
++        if n != 5120 or ordered != (32, 2) or half_pairs:
++            return None
++        data = inputs.data
++        role = "prepacked down"
++    elif isinstance(inputs, torch.Tensor):
++        if (
++            inputs.ndim != 2 or inputs.dtype != torch.float16 or not inputs.is_contiguous()
++            or ordered not in ((16, 1), (32, 1)) or not half_pairs
++        ):
++            return None
++        rows, k = inputs.shape
++        if k != 3072 or rows not in (6, 7):
++            return None
++        from sglang.kernels.ops.quantization.awq_gfx90a_wide import pack
++        data = pack(inputs, ordered[0], 8)
++        role = "output projections"
++    else:
++        return None
++    if (
++        rows not in (6, 7) or layer.scales.shape != (k // 128, 5120)
++        or layer.qweight.shape != (k, 640)
++    ):
++        return None
++
++    # The eight-request target graph reserves a 56-row publication buffer.
++    # Each singleton projection writes only the eight padded rows it owns.
++    publisher = comm.gfx90a_fp16_publish_buffer.view(torch.float16)[:8 * 5120].view(8, 5120)
++    live = publisher[:rows]
++    if not comm.should_custom_ar(live) or data.data_ptr() == live.data_ptr():
++        return None
++    project(Path(STREAM_DIR) / LIB, 5, data, layer.qweight, metadata, k, 5120, out=publisher)
++    result = comm.custom_all_reduce(live) if reduce else live
++    if result is None:
++        raise RuntimeError("gfx90a wide AWQ direct publication lost the registered collective")
++    _log(role)
++    _log(f"{role} direct TP2 publication")
++    return result
+--- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
++++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
+@@ -72,6 +72,10 @@
+         self._gfx90a_batched_verify = (
+             gfx90a_fp16_graph_only and os.getenv("SGLANG_GFX90A_BATCH_VERIFY_TP2_AR") == "1"
+         )
++        self.gfx90a_wide_fp16 = (
++            gfx90a_fp16_graph_only and os.getenv("SGLANG_GFX90A_WIDE_TP2_AR") == "1"
++        )
++        self._gfx90a_wide_capture_rows = set()
+         self._gfx90a_batched_capture_logged = False
+         self.disabled = True  # This can be modified in-place by context manager in piecewise cuda graph runner
+         self.original_disabled = True  # To store the original state
+@@ -291,6 +295,7 @@
+                 inp.shape[0] not in (1, 4, 8)
+                 and not (inp.shape[0] == 2 and os.getenv("SGLANG_GFX90A_MTP_TWO_ROW") == "1")
+                 and not (inp.shape[0] == 5 and os.getenv("SGLANG_GFX90A_FIVE_ROW_VERIFY") == "1")
++                and not (self.gfx90a_wide_fp16 and inp.shape[0] in (6, 7))
+                 and not (self._gfx90a_batched_verify and inp.shape[0] in (14, 28, 42, 56))
+             )
+             or not inp.is_contiguous()
+@@ -340,9 +345,15 @@
+                 if self.gfx90a_fp16_graph_only:
+                     staged = self.gfx90a_fp16_publish_buffer.view(inp.dtype)[:inp.numel()]
+                     staged = staged.view(inp.shape)
+-                    staged.copy_(inp)
++                    if staged.data_ptr() != inp.data_ptr():
++                        staged.copy_(inp)
+                     inp = staged
+                 ops.all_reduce_reg(self._ptr, inp, out)
++                if self.gfx90a_wide_fp16 and inp.shape[0] in (6, 7):
++                    rows = inp.shape[0]
++                    if rows not in self._gfx90a_wide_capture_rows:
++                        logger.info("gfx90a registered FP16 TP2 collective captured for %d rows", rows)
++                        self._gfx90a_wide_capture_rows.add(rows)
+                 if self._gfx90a_batched_verify and inp.shape[0] == 56 and not self._gfx90a_batched_capture_logged:
+                     logger.info("gfx90a batched FP16 TP2 collective captured rows=56")
+                     self._gfx90a_batched_capture_logged = True
+--- a/python/sglang/srt/layers/linear.py
++++ b/python/sglang/srt/layers/linear.py
+@@ -49,6 +49,7 @@
+     )
+ 
+ _is_hip = is_hip()
++_gfx90a_wide_tp2_ar = _is_hip and get_bool_env_var("SGLANG_GFX90A_WIDE_TP2_AR")
+ _disable_hip_linear_quant = _is_hip and get_bool_env_var(
+     "SGLANG_ROCM_DISABLE_LINEARQUANT"
+ )
+@@ -1600,6 +1601,7 @@
+         skip_all_reduce=False,
+         forward_batch=None,
+         output_tensor=None,
++        publish_for_attention_tp=False,
+     ):
+         if self.input_is_parallel:
+             input_parallel = input_
+@@ -1621,6 +1623,36 @@
+                 get_tp_group(), disabled=not is_allocation_symmetric()
+             )
+         with symm_ctx:
++            if (
++                _gfx90a_wide_tp2_ar
++                and output_tensor is None
++                and bias_ is None
++                and self.input_is_parallel and self.bias is None
++                and (self.reduce_results or publish_for_attention_tp) and self.tp_size == 2
++                and not self.use_dp_attention_reduce and not self.use_decode_attn_tp
++                and not skip_all_reduce and not should_skip_mlp_all_reduce()
++                and getattr(self, "_gfx90a_awq_group_meta", None) is not None
++                and not torch.compiler.is_compiling()
++                and (forward_batch is None or not get_exec().comm.enable_quant_communications)
++            ):
++                from sglang.kernels.ops.quantization.awq_gfx90a_wide_stream import try_direct_tp2
++
++                group = get_tp_group()
++                if publish_for_attention_tp and not self.reduce_results:
++                    from sglang.srt.layers.communicator import get_attn_tp_context
++
++                    if (
++                        get_parallel().attn_tp_group is group
++                        and not get_attn_tp_context().input_scattered
++                        and not get_exec().comm.enable_quant_communications
++                    ):
++                        direct = try_direct_tp2(self, input_parallel, group.ca_comm, reduce=False)
++                    else:
++                        direct = None
++                else:
++                    direct = try_direct_tp2(self, input_parallel, group.ca_comm)
++                if direct is not None:
++                    return direct, None
+             if output_tensor is None:
+                 output_parallel = self.quant_method.apply(
+                     self, input_parallel, bias=bias_
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -745,7 +745,9 @@
+             core_attn_out.shape[-2] * core_attn_out.shape[-1],
+         )
+ 
+-        output, _ = self.out_proj(core_attn_out)
++        output, _ = self.out_proj(
++            core_attn_out, publish_for_attention_tp=forward_batch.forward_mode.is_target_verify(),
++        )
+         return output
+ 
+ 
+@@ -1251,7 +1253,9 @@
+                 gate_val = gate.reshape(gate.shape[0], -1) if gate.ndim == 3 else gate
+                 attn_output.mul_(torch.sigmoid(gate_val))
+ 
+-        output, _ = self.o_proj(attn_output)
++        output, _ = self.o_proj(
++            attn_output, publish_for_attention_tp=forward_batch.forward_mode.is_target_verify(),
++        )
+         return output, residual
+ 
+     def forward(
