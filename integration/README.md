@@ -107,3 +107,7 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 应用 `singleton-mtp-tail.patch` 后，设置 `MI210_GFX90A_TRIM_DRAFT_EXTEND=1` 可在已启用 `MI210_GFX90A_ACCEPTED_DRAFT_ATTENTION=1` 的双 MI210 八槽配置中裁剪单路图。KV 仍写入原六或七个节点。前缀注意力只算最多四个可接纳行，词表只投影最后接纳行。复用原批量图、输出缓冲和缓存格式。
 
 两张 MI210 的 40 组算子回放中，120 个有效输出及中间张量逐位一致。七节点约 253,949-token 前缀的注意力从 1.622–1.628 ms 降到 1.205–1.230 ms。另用 CPU 验证六、七节点和单路、多路图选择，整模启动与真实流量验证待完成。[双卡回执](../results/singleton-mtp-tail.json)
+
+在 `singleton-mtp-tail.patch` 后应用 `singleton-mtp-post-select.patch`，再加 `MI210_GFX90A_MTP_POST_SELECT=1` 可把单路注意力后的 O 投影、MLP 和最终归一化也缩至最后接纳的一行。需原 Qwen MTP 的 FP16 未量化投影。单路只计算一次选行，仍提交全部原 KV 槽，原多路图保持其形状。
+
+使用原权重和归档激活的双卡 RCCL 算子回放，单路七节点后半段 0.469→0.417 ms，64 组共 768 个有效张量逐位一致。候选整模启动与真实流量还待验证。[回执](../results/singleton-mtp-post-select.json)
