@@ -59,7 +59,12 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 
 双卡 112 组 QK 分数逐位一致。255,106-token 归档中，选中的 QK 内核从 0.447–0.471 ms 降至 0.425–0.448 ms。同图连续执行四次 QK、PV 和归并，复用一次元数据，32 组检查逐位一致。首轮一组 32,768-token 回放耗时上升，复跑两卡四组均缩短，样本全部保留。[实测数据](../results/singleton-affine-raw-qk.json)
 
-两项单路候选已合并成 `singleton-affine-and-folded-v.patch`，对包含折叠 V 注册和 `gfx90a_batch_qk_affine.roots_from_pv` 的运行树应用通过。补丁已包含原单路折叠 V 修改。设置 `MI210_GFX90A_SINGLETON_AFFINE_QK=1` 和 `MI210_GFX90A_SINGLETON_FOLDED_V=1` 分别启用两项分派。组合尚待实机整图验证。
+两项单路候选已合并成 `singleton-affine-and-folded-v.patch`，对包含折叠 V 注册和 `gfx90a_batch_qk_affine.roots_from_pv` 的运行树应用通过。补丁已包含原单路折叠 V 修改。设置 `MI210_GFX90A_SINGLETON_AFFINE_QK=1` 和 `MI210_GFX90A_SINGLETON_FOLDED_V=1` 分别启用两项分派。整模型验证仍待完成。
+
+组合补丁在双卡通过四层归档算子回放。四次调用中只给一层注册折叠 V，另外三层保持 FP8。255,106-token 近满窗四次注意力由 5.379–5.442 ms 降至 5.300–5.348 ms。32,768-token 回放的四组组合多耗 3–41 μs，当前保留为可选补丁。
+
+在组合后应用 `fuse-singleton-root-builder.patch`，单路连续块校验会在原树索引构建时完成，去掉一次独立派发。跨分片仍可逐块检查 128 个物理槽，树尾走原索引。双卡附加回放逐一对照 CPU 的基址检查，并验证分数、PV 分片、LSE 和输出。近满窗同图又少约 9–18 μs，短窗相对上一候选少约 2–12 μs。结果仅覆盖归档算子，整模和生产仍待验证。[双卡回放数据](../results/singleton-combined-pv-width.json)
+
 
 ## 近满窗验证图耗时和八路准入
 
