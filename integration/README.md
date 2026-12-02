@@ -70,7 +70,7 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 
 用 `python -m mi210_longctx.verify_trace_budget rank0.trace.json.gz rank1.trace.json.gz` 从 SGLang ROCm profiler 导出中筛选目标验证图。两次历史采集共匹配 40 张单卡图。各采集与 TP rank 的中位图耗时为 35.65–36.13 ms，PV 为 11.85–11.93 ms，QK 为 5.01–5.13 ms，AWQ 四类投影为 10.75–11.44 ms。这些是一段历史 GPU 验证图的耗时。[分阶段数据](../results/near-window-verify-budget.json)
 
-兼容层之前按 262,144 token 每槽计算，2,096,384 个 KV 槽只能公布七路。候选扩到 2,097,408 个 KV 槽，在此容量继续分配原有的折叠 V，并按每路 14 个 EAGLE 预留检查容量，同一后端仍只允许一路冷预填充。有短请求排队时优先留槽。入口逻辑已离线验证八个独立槽位，待服务就绪与真实八路性能验证。[准入回放](../results/near-window-eight-admission.json)
+兼容层之前按 262,144 token 每槽计算，2,096,384 个 KV 槽只能公布七路。候选扩到 2,097,408 个 KV 槽，在此容量继续分配原有的折叠 V，并按每路 14 个 EAGLE 预留检查容量，同一后端仍只允许一路冷预填充。有短请求排队时优先留槽。离线测试已验证八个独立槽位。双 MI210 服务启动时两卡都分配了目标 KV 容量，兼容桥和网关都报告八个长窗槽位。真实八路重叠解码的吞吐待实测。[准入回放](../results/near-window-eight-admission.json)
 
 可在 SGLang 前的兼容桥使用 [eight-slot-bridge.patch](eight-slot-bridge.patch)。它根据 EAGLE 预留公布槽数，并在客户端于上游响应头前断开时取消转发、释放槽位。隔离测试使用模拟 HTTP 传输，验证八槽占满、第九路限流、断连后可立即重新分配，以及八条流结束后槽位全部回收。
 

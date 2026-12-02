@@ -18,5 +18,23 @@
   "eagle_kv_reserve_per_request": 14,
   "configured_kv_margin_per_request": 32,
   "additional_target_kv_and_folded_v_bytes_per_rank": 17825792,
-  "scope": "CPU replay of admission logic and compatibility bridge capacity. No model request, service startup or throughput measurement."
+  "scope": "CPU replay of admission logic and compatibility bridge capacity. No model request, service startup or throughput measurement.",
+  "live_startup": {
+    "date": "2026-12-02",
+    "device": "2 x AMD Instinct MI210",
+    "tensor_parallel_size": 2,
+    "kv_cache_dtype": "fp8_e4m3",
+    "kv_pool_tokens_per_rank": 2097408,
+    "bridge_slots": 8,
+    "gateway_long_request_limit": 8,
+    "context_window_per_slot": 262144,
+    "singleton_long_window_graph_captured_ranks": 2,
+    "backend_health_http": 200,
+    "bridge_health_http": 200,
+    "gateway_health_http": 200,
+    "observer_completed_near_window_records": 0,
+    "model_requests_sent": 0,
+    "near_window_throughput_verified": false,
+    "scope": "Live service startup and read-only capacity checks."
+  }
 }
