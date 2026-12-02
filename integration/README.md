@@ -135,3 +135,15 @@ export SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR="$PWD"
 ## 双 MI210 整合版上线验证
 
 实际生产启动后，两个 TP rank 各记录七个捕获标记，覆盖长窗目标验证图、单行草稿前缀与 MTP 尾部，以及四类 AWQ 流式分派。后端、兼容桥和接入网关的健康请求均为 HTTP 200。实配每 rank 2,097,408 个 FP8 KV 槽，允许 8 个最多 262,144 token 的请求。原 FP8 树提交的开关已进入生产进程，实际请求派发仍待观测。上线检查只发 GET，近 255K 请求解码吞吐仍待真实回放。[上线回执](../results/production-integrated-capture.json)
+
+## 近满窗解码回执验收
+
+用 `mi210_longctx.dialogue_speed` 从同一组已授权的真实请求分别采集参照版和候选版的单路、八路回执。四次采集均使用 `--min-input-tokens 250000 --max-input-tokens 260000 --require-cold-first --verify-output`，八路使用相同的独立请求或批次准入方式。
+
+```sh
+python -m mi210_longctx.verify_dialogue \
+  --candidate-single candidate-single.json --candidate-batch candidate-eight.json \
+  --reference-single reference-single.json --reference-batch reference-eight.json
+```
+
+验收命令只读本地回执。它核对每路正常结束、冷首轮零缓存、热轮缓存命中、相同输入与生成限制，以及 token ID、logprob 和 top-5 指纹。八路按全体共同解码区间逐路计算，任一流低于要求、缺少共同区间或输出不一致都会失败。单路门槛为超过 100 token/s，八路为共同区间中每路超过 40 token/s。采集文件保留在授权环境中。

@@ -11,6 +11,12 @@ from time import perf_counter
 from urllib.request import Request, urlopen
 
 
+def completed_normally(reason):
+    if isinstance(reason, dict):
+        reason = reason.get("type")
+    return reason in ("length", "stop")
+
+
 def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False):
     atomic = len(inputs) > 1
     payload = {
@@ -29,7 +35,6 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False):
     completions = [None for _ in inputs]
     frames = [[] for _ in inputs]
     fields = [{"token_ids": [], "logprobs": [], "top5": []} for _ in inputs]
-    ended = False
     with urlopen(request, timeout=timeout) as response:
         for raw in response:
             if not raw.startswith(b"data:"):
@@ -37,7 +42,6 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False):
             received = perf_counter()
             event = raw[5:].strip()
             if event == b"[DONE]":
-                ended = True
                 break
             packet = json.loads(event)
             if "error" in packet:
@@ -71,8 +75,8 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False):
     for ids, completion, token_frames, values in zip(inputs, completions, frames, fields, strict=True):
         if completion is None or completion.get("prompt_tokens") != len(ids):
             raise ValueError("Missing completion or the server reported a different input length")
-        if not ended and not completion.get("finish_reason"):
-            raise ValueError("The stream closed before reporting a finished request")
+        if not completed_normally(completion.get("finish_reason")):
+            raise ValueError("The stream closed before this request completed normally")
         if len(token_frames) < 2 or token_frames[-1][0] <= token_frames[0][0]:
             raise ValueError("Need more than one token-bearing frame to measure decode speed")
         first, first_count = token_frames[0]
@@ -161,18 +165,23 @@ def measure(base_url, model, archive, limit, repeats, timeout, *,
     }
 
 
-def overlap_rates(frames_by_request):
+def overlap_token_counts(frames_by_request):
     start = max(frames[0][0] for frames in frames_by_request)
     end = min(frames[-1][0] for frames in frames_by_request)
     if end <= start:
         return 0, []
     seconds = end - start
-    rates = []
+    tokens = []
     for frames in frames_by_request:
         initial = max((count for timestamp, count in frames if timestamp <= start), default=0)
         final = max((count for timestamp, count in frames if timestamp <= end), default=0)
-        rates.append((final - initial) / seconds)
-    return seconds, rates
+        tokens.append(final - initial)
+    return seconds, tokens
+
+
+def overlap_rates(frames_by_request):
+    seconds, tokens = overlap_token_counts(frames_by_request)
+    return seconds, [count / seconds for count in tokens] if seconds else []
 
 
 def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *,
@@ -209,12 +218,13 @@ def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *
                 reports, frames = zip(*workers.map(run, inputs), strict=True)
             if index == 0 and require_cold_first:
                 require_uncached(reports)
-            seconds, rates = overlap_rates(frames)
+            seconds, tokens = overlap_token_counts(frames)
             phases.append({
                 "repetition": index,
                 "requests": list(reports),
                 "overlap_seconds": seconds,
-                "overlap_decode_tokens_per_second": rates,
+                "overlap_tokens": tokens,
+                "overlap_decode_tokens_per_second": [count / seconds for count in tokens] if seconds else [],
             })
     return {
         "parallel": parallel,
