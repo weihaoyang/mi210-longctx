@@ -1,0 +1,452 @@
+--- a/python/sglang/srt/layers/attention/linear/gdn_backend.py
++++ b/python/sglang/srt/layers/attention/linear/gdn_backend.py
+@@ -404,6 +404,14 @@
+         self._gfx90a_tree_widths = (
+             (4, 6, 7) if os.getenv("SGLANG_GFX90A_TREE_HEAD_BANDS") == "1" else (4,)
+         )
++        self._gfx90a_use_prepared_gdn = (
++            self.use_gfx90a_tree_verify
++            and os.getenv("MI210_GFX90A_PREPARED_GDN") == "1"
++            and not model_runner.server_args.enable_two_batch_overlap
++            and not model_runner.server_args.enable_dp_attention
++        )
++        self._gfx90a_prepared_metadata = None
++        self._gfx90a_prepared_gdn_logged = False
+         self._gfx90a_tree_verify_logged = False
+         self._gfx90a_native_trees = {}
+         self._gfx90a_native_replay_logged = False
+@@ -539,6 +547,33 @@
+         )
+ 
+         return core_attn_out
++
++    def init_forward_metadata_in_graph(self, forward_batch: ForwardBatch):
++        super().init_forward_metadata_in_graph(forward_batch)
++        self._gfx90a_prepared_metadata = None
++        if (
++            self._gfx90a_use_prepared_gdn
++            and forward_batch.forward_mode.is_target_verify()
++            and forward_batch.batch_size == 1
++            and forward_batch.spec_info.draft_token_num in (6, 7)
++            and forward_batch.spec_info.ragged_verify_layout is None
++        ):
++            metadata = self.forward_metadata
++            rows = forward_batch.spec_info.draft_token_num
++            child = metadata.retrieve_next_token
++            sibling = metadata.retrieve_next_sibling
++            parent = metadata.retrieve_parent_token
++            if all(
++                t is not None and t.shape == (1, rows) and t.is_contiguous()
++                for t in (child, sibling, parent)
++            ):
++                from sglang.kernels.ops.attention.fla import gfx90a_gdn_conv_gates as conv
++                from sglang.kernels.ops.attention.fla import gfx90a_prepared_gdn as gdn
++
++                indices = metadata.mamba_cache_indices
++                conv_paths = conv.prepare(child, sibling, parent, indices, rows)
++                gdn_paths = gdn.prepare_paths(parent, rows)
++                self._gfx90a_prepared_metadata = (metadata, conv_paths, gdn_paths)
+ 
+     def _gfx90a_record_and_verify(
+         self, x, a, b, layer, layer_cache, parents, indices, scratch, batch, width, ragged,
+@@ -685,22 +720,49 @@
+                 and draft_token_num in self._gfx90a_tree_widths
+                 and retrieve_next_token is not None
+             )
+-            conv_kwargs = {"ordered_tree_accumulation": True} if ordered_tree_conv else {}
+-            mixed_qkv_processed = causal_conv1d_update(
+-                mixed_qkv_reshaped,
+-                conv_states,
+-                layer.conv_weights,
+-                layer.bias,
+-                layer.activation,
+-                conv_state_indices=cache_indices[:batch_size],
+-                intermediate_conv_window=intermediate_conv_window_cache,
+-                intermediate_state_indices=intermediate_state_indices[:batch_size],
+-                retrieve_next_token=retrieve_next_token,
+-                retrieve_next_sibling=retrieve_next_sibling,
+-                retrieve_parent_token=retrieve_parent_token,
+-                **conv_kwargs,
+-            )
+-            mixed_qkv = mixed_qkv_processed.transpose(1, 2).view(seq_len, -1)
++            prepared = self._gfx90a_prepared_metadata
++            prepared_gate = None
++            if (
++                ordered_tree_conv and prepared is not None and prepared[0] is forward_metadata
++                and mixed_qkv.shape == (draft_token_num, 5120)
++                and mixed_qkv.dtype == torch.float16 and mixed_qkv.stride(-1) == 1
++                and layer.conv_weights.shape == (5120, 4)
++                and layer.conv_weights.dtype == conv_states.dtype == torch.float16
++                and conv_states.shape[-2:] == (5120, 3)
++                and intermediate_conv_window_cache is not None
++                and intermediate_conv_window_cache.dtype == torch.float16
++                and intermediate_conv_window_cache.shape[-2:] == (5120, 3)
++                and intermediate_conv_window_cache.shape[1] >= draft_token_num
++                and layer.activation in ("silu", "swish") and layer.bias is None
++                and a.shape == b.shape == (draft_token_num, 24)
++                and a.stride(-1) == b.stride(-1) == 1
++                and layer.A_log.numel() == layer.dt_bias.numel() == 24
++                and layer.A_log.is_contiguous() and layer.dt_bias.is_contiguous()
++            ):
++                from sglang.kernels.ops.attention.fla import gfx90a_gdn_conv_gates as conv
++
++                mixed_qkv, (_, prepared_gate) = conv.ordered_conv(
++                    mixed_qkv, layer.conv_weights, conv_states, intermediate_conv_window_cache,
++                    cache_indices[:1], intermediate_state_indices[:1], prepared[1],
++                    a, b, layer.A_log, layer.dt_bias, 1, 64,
++                )
++            else:
++                conv_kwargs = {"ordered_tree_accumulation": True} if ordered_tree_conv else {}
++                mixed_qkv_processed = causal_conv1d_update(
++                    mixed_qkv_reshaped,
++                    conv_states,
++                    layer.conv_weights,
++                    layer.bias,
++                    layer.activation,
++                    conv_state_indices=cache_indices[:batch_size],
++                    intermediate_conv_window=intermediate_conv_window_cache,
++                    intermediate_state_indices=intermediate_state_indices[:batch_size],
++                    retrieve_next_token=retrieve_next_token,
++                    retrieve_next_sibling=retrieve_next_sibling,
++                    retrieve_parent_token=retrieve_parent_token,
++                    **conv_kwargs,
++                )
++                mixed_qkv = mixed_qkv_processed.transpose(1, 2).view(seq_len, -1)
+             if mamba_cache_params.gfx90a_tree_replay_raw is not None and batch_size > 1:
+                 return self._gfx90a_record_and_verify(
+                     mixed_qkv, a, b, layer, mamba_cache_params, retrieve_parent_token,
+@@ -734,6 +796,21 @@
+                         rank0_log("gfx90a packed four-node tree GDN dispatched" if draft_token_num == 4
+                                   else f"gfx90a ordered {draft_token_num}-node tree GDN dispatched")
+                         self._gfx90a_tree_verify_logged = True
++                    if prepared_gate is not None:
++                        from sglang.kernels.ops.attention.fla import gfx90a_prepared_gdn as gdn
++
++                        result = gdn.verify(
++                            mixed_qkv, a, b, layer.A_log, layer.dt_bias, ssm_states,
++                            cache_indices[:1], intermediate_state_cache,
++                            intermediate_state_indices[:1], retrieve_parent_token,
++                            (16, 1, 1, True, False), (None, prepared_gate), prepared[2],
++                        )
++                        if not self._gfx90a_prepared_gdn_logged:
++                            logging.getLogger(__name__).info(
++                                "gfx90a prepared-gate path GDN dispatched for %d nodes", draft_token_num
++                            )
++                            self._gfx90a_prepared_gdn_logged = True
++                        return result
+                     return tree_verify(
+                         mixed_qkv, a, b, layer.A_log, layer.dt_bias, ssm_states,
+                         cache_indices[:batch_size], intermediate_state_cache,
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/fla/gfx90a_prepared_gdn.py
+@@ -0,0 +1,156 @@
++"""Ordered gfx90a GDN tree traversal after shared convolution preparation."""
++import torch
++import triton
++import triton.language as tl
++
++from sglang.kernels.ops.attention.fla.op import exp
++
++
++@triton.jit
++def gates(a, b, A_log, dt_bias):
++    x = a + dt_bias
++    softplus = tl.where(x <= 20.0, tl.log(1.0 + tl.exp(x)), x)
++    return exp(-tl.exp(A_log) * softplus), tl.sigmoid(b)
++
++
++@triton.jit
++def _inputs(
++    Mixed, A, B, Log, Bias, Norm, Gate, token, hv, k, v,
++    MIX_STRIDE: tl.constexpr, SA: tl.constexpr, SB: tl.constexpr,
++    PREP: tl.constexpr,
++):
++    head = hv // 3
++    mv = Mixed + token * MIX_STRIDE
++    if PREP == 2:
++        q = tl.load(Norm + token * 2048 + head * 128 + k)
++        key = tl.load(Norm + token * 2048 + 1024 + head * 128 + k)
++    else:
++        q = tl.load(mv + head * 128 + k).to(tl.float32)
++        key = tl.load(mv + 1024 + head * 128 + k).to(tl.float32)
++        q = q / tl.sqrt(tl.sum(q * q, 0) + 1e-6) * (128**-0.5)
++        key = key / tl.sqrt(tl.sum(key * key, 0) + 1e-6)
++    raw_v = tl.load(mv + 2048 + hv * 128 + v).to(tl.float32)
++    if PREP:
++        decay = tl.load(Gate + token * 48 + hv)
++        beta = tl.load(Gate + token * 48 + 24 + hv)
++    else:
++        a = tl.load(A + token * SA + hv).to(tl.float32)
++        b = tl.load(B + token * SB + hv).to(tl.float32)
++        log = tl.load(Log + hv).to(tl.float32)
++        bias = tl.load(Bias + hv).to(tl.float32)
++        decay, beta = gates(a, b, log, bias)
++        beta = beta.to(B.dtype.element_ty).to(tl.float32)
++    return q, key, raw_v, decay, beta
++
++
++@triton.jit
++def _recur(state, key, value, decay, beta):
++    state *= decay
++    value -= tl.sum(state * key[None, :], 1)
++    value *= beta
++    state += value[:, None] * key[None, :]
++    return state
++
++
++@triton.jit
++def _paths(Parent, Path, Count, STEPS: tl.constexpr):
++    node = tl.program_id(0)
++    cursor = node
++    count = 0
++    for slot in tl.static_range(STEPS):
++        valid = (cursor >= 0) & (cursor < STEPS)
++        tl.store(Path + node * STEPS + slot, cursor)
++        count += valid.to(tl.int32)
++        parent = tl.load(Parent + cursor, (cursor > 0) & valid, -1).to(tl.int32)
++        cursor = tl.where(cursor > 0, parent, -1)
++    tl.store(Count + node, count)
++
++
++def prepare_paths(parents, steps):
++    path = parents.new_empty((steps, steps), dtype=torch.int32)
++    count = path.new_empty(steps)
++    _paths[(steps,)](parents, path, count, steps, num_warps=1)
++    return path, count
++
++
++@triton.jit
++def _verify(
++    Mixed, A, B, Log, Bias, Norm, Gate, State, Cache, Sidx, Cidx, Parent, Path, Depth, Output,
++    MIX_STRIDE: tl.constexpr, SA: tl.constexpr, SB: tl.constexpr,
++    STATE_SLOT: tl.constexpr, CACHE_SLOT: tl.constexpr,
++    STEPS: tl.constexpr, TILE: tl.constexpr, PREP: tl.constexpr,
++    PARALLEL: tl.constexpr, KEEP_ROOT: tl.constexpr, STORE_CACHE: tl.constexpr,
++):
++    hv = tl.program_id(1)
++    v = tl.program_id(0) * TILE + tl.arange(0, TILE)
++    k = tl.arange(0, 128)
++    state_idx = tl.load(Sidx).to(tl.int64)
++    cache_idx = tl.load(Cidx).to(tl.int64)
++    output = Output + hv * 128 + v
++    node = tl.program_id(2)
++
++    if state_idx < 0 or cache_idx < 0:
++        zero = tl.full((TILE,), 0, tl.float32).to(Output.dtype.element_ty)
++        if PARALLEL:
++            tl.store(output + node * 3072, zero)
++        else:
++            for step in range(STEPS):
++                tl.store(output + step * 3072, zero)
++        return
++
++    row_offset = hv * 16384 + v[:, None] * 128 + k[None, :]
++    base = state_idx * STATE_SLOT + row_offset
++    state = tl.load(State + base).to(tl.float32)
++    cache = Cache + cache_idx * CACHE_SLOT + row_offset
++    if PARALLEL:
++        depth = tl.load(Depth + node)
++        for left in range(depth - 1, -1, -1):
++            token = tl.load(Path + node * STEPS + left)
++            q, key, value, decay, beta = _inputs(
++                Mixed, A, B, Log, Bias, Norm, Gate, token, hv, k, v,
++                MIX_STRIDE, SA, SB, PREP,
++            )
++            updated = _recur(state, key, value, decay, beta)
++            rounded = updated.to(State.dtype.element_ty)
++            if left == 0:
++                tl.store(output + node * 3072, tl.sum(updated * q[None, :], 1))
++                if STORE_CACHE:
++                    tl.store(cache + node * 393216, rounded)
++            state = rounded.to(tl.float32)
++    else:
++        root = state.to(State.dtype.element_ty)
++        for token in range(STEPS):
++            if token > 0:
++                parent = tl.load(Parent + token).to(tl.int32)
++                if parent != token - 1:
++                    if KEEP_ROOT and parent == 0:
++                        state = root.to(tl.float32)
++                    else:
++                        state = tl.load(cache + parent * 393216, volatile=True).to(tl.float32)
++            q, key, value, decay, beta = _inputs(
++                Mixed, A, B, Log, Bias, Norm, Gate, token, hv, k, v,
++                MIX_STRIDE, SA, SB, PREP,
++            )
++            updated = _recur(state, key, value, decay, beta)
++            tl.store(output + token * 3072, tl.sum(updated * q[None, :], 1))
++            rounded = updated.to(State.dtype.element_ty)
++            if KEEP_ROOT and token == 0:
++                root = rounded
++            tl.store(cache + token * 393216, rounded)
++            state = rounded.to(tl.float32)
++
++
++def verify(mixed, a, b, log, bias, state, state_idx, cache,
++           cache_idx, parents, shape, buffers=(None, None), paths=(None, None)):
++    steps = mixed.shape[0]
++    tile, warps, prep, parallel, keep_root = shape
++    output = mixed.new_empty((1, steps, 24, 128))
++    norm, gate = buffers
++    path, depth = paths
++    _verify[(128 // tile, 24, steps if parallel else 1)](
++        mixed, a, b, log, bias, norm, gate, state, cache, state_idx,
++        cache_idx, parents, path, depth, output, mixed.stride(0),
++        a.stride(0), b.stride(0), state.stride(0), cache.stride(0),
++        steps, tile, prep, parallel, keep_root, True, num_warps=warps, num_stages=3,
++    )
++    return output
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/fla/gfx90a_gdn_conv_gates.py
+@@ -0,0 +1,151 @@
++"""Ordered Graph convolution with the tree width mapped to a vector dimension."""
++import torch
++import triton
++import triton.language as tl
++
++from sglang.kernels.ops.attention.fla.gfx90a_prepared_gdn import gates
++
++
++@triton.jit
++def _prior(x, hist, path, feature, mask, X_STEP: tl.constexpr,
++           C_STEP: tl.constexpr, C_FEATURE: tl.constexpr):
++    cur = tl.load(x + tl.maximum(path[:, None], 0) * X_STEP + feature[None, :],
++                  mask & (path[:, None] >= 0), 0.0)
++    old = tl.load(hist + tl.minimum(path[:, None] + 3, 2) * C_STEP
++                  + feature[None, :] * C_FEATURE,
++                  mask & (path[:, None] < 0), 0.0)
++    return tl.where(path[:, None] >= 0, cur, old)
++
++
++@triton.jit
++def _parent_step(path, parents):
++    idx = tl.maximum(path, 0)
++    return tl.where(path > 0, tl.gather(parents, idx, axis=0), path - 1)
++
++
++@triton.jit
++def _prepare(CHILD, SIBLING, PARENT, STATE_INDEX, PATHS, ROWS: tl.constexpr,
++             BLOCK_ROWS: tl.constexpr):
++    state_idx = tl.load(STATE_INDEX)
++    if state_idx == -1:
++        return
++    row = tl.arange(0, BLOCK_ROWS)
++    child = tl.load(CHILD + row, row < ROWS, -1).to(tl.int32)
++    sib = tl.load(SIBLING + row, row < ROWS, -1).to(tl.int32)
++    parent = tl.zeros((BLOCK_ROWS,), tl.int32)
++    p0 = parent
++    p1 = parent
++    p2 = parent
++    for node in tl.static_range(ROWS):
++        dest = tl.sum(tl.where(row == node, child, 0))
++        parent = tl.where(row == dest, node, parent)
++        origin = tl.sum(tl.where(row == node, parent, 0))
++        other = tl.sum(tl.where(row == node, sib, 0))
++        parent = tl.where(row == other, origin, parent)
++        # Preserve the mapping visible at each node even for dummy graph inputs.
++        grand = _parent_step(tl.full((BLOCK_ROWS,), node, tl.int32), parent)
++        great = _parent_step(grand, parent)
++        oldest = _parent_step(great, parent)
++        p2 = tl.where(row == node, grand, p2)
++        p1 = tl.where(row == node, great, p1)
++        p0 = tl.where(row == node, oldest, p0)
++    tl.store(PATHS + row, p0)
++    tl.store(PATHS + BLOCK_ROWS + row, p1)
++    tl.store(PATHS + 2 * BLOCK_ROWS + row, p2)
++    tl.store(PARENT + row, parent, row < ROWS)
++
++
++def prepare(child, sibling, parent, state_idx, rows):
++    width = triton.next_power_of_2(rows)
++    paths = child.new_empty(3 * width, dtype=torch.int32)
++    _prepare[(1,)](child, sibling, parent, state_idx, paths, rows, width, num_warps=1)
++    return paths
++
++
++@triton.jit
++def _conv(X, W, STATE, INTER, STATE_INDEX, INTER_INDEX, PATHS, OUT,
++          A, B, LOG, BIAS, NORM, GATE, SA: tl.constexpr, SB: tl.constexpr,
++          X_STEP: tl.constexpr, W_FEATURE: tl.constexpr, W_TAP: tl.constexpr,
++          C_SLOT: tl.constexpr, C_FEATURE: tl.constexpr, C_WIN: tl.constexpr,
++          I_SLOT: tl.constexpr, I_STEP: tl.constexpr, I_FEATURE: tl.constexpr, I_WIN: tl.constexpr,
++          DIM: tl.constexpr, ROWS: tl.constexpr, BLOCK_ROWS: tl.constexpr, TILE: tl.constexpr,
++          MODE: tl.constexpr):
++    CONV_GROUPS: tl.constexpr = tl.cdiv(DIM, TILE)
++    group = tl.program_id(0)
++    if group == CONV_GROUPS:
++        row = tl.arange(0, BLOCK_ROWS)
++        head = tl.arange(0, 32)
++        mask = (row[:, None] < ROWS) & (head[None, :] < 24)
++        a = tl.load(A + row[:, None] * SA + head[None, :], mask, 0).to(tl.float32)
++        b = tl.load(B + row[:, None] * SB + head[None, :], mask, 0).to(tl.float32)
++        log = tl.load(LOG + head, head < 24, 0).to(tl.float32)
++        bias = tl.load(BIAS + head, head < 24, 0).to(tl.float32)
++        decay, beta = gates(a, b, log[None, :], bias[None, :])
++        offset = row[:, None] * 48 + head[None, :]
++        tl.store(GATE + offset, decay, mask)
++        tl.store(GATE + offset + 24, beta.to(B.dtype.element_ty).to(tl.float32), mask)
++        return
++    state_idx = tl.load(STATE_INDEX).to(tl.int64)
++    cache_idx = tl.load(INTER_INDEX).to(tl.int64)
++    if state_idx != -1:
++        row = tl.arange(0, BLOCK_ROWS)
++        p0 = tl.load(PATHS + row)
++        p1 = tl.load(PATHS + BLOCK_ROWS + row)
++        p2 = tl.load(PATHS + 2 * BLOCK_ROWS + row)
++
++        col = group * TILE + tl.arange(0, TILE)
++        mask = (row[:, None] < ROWS) & (col[None, :] < DIM)
++        base = STATE + state_idx * C_SLOT
++        x0 = _prior(X, base, p0, col, mask, X_STEP, C_WIN, C_FEATURE)
++        x1 = _prior(X, base, p1, col, mask, X_STEP, C_WIN, C_FEATURE)
++        x2 = _prior(X, base, p2, col, mask, X_STEP, C_WIN, C_FEATURE)
++        x3 = tl.load(X + row[:, None] * X_STEP + col[None, :], mask, 0.0)
++
++        w = W + col * W_FEATURE
++        w0 = tl.load(w, col < DIM, 0.0)
++        w1 = tl.load(w + W_TAP, col < DIM, 0.0)
++        w2 = tl.load(w + W_TAP * 2, col < DIM, 0.0)
++        w3 = tl.load(w + W_TAP * 3, col < DIM, 0.0)
++        acc = tl.zeros((BLOCK_ROWS, TILE), tl.float32)
++        acc += x0 * w0[None, :]
++        acc += x1 * w1[None, :]
++        acc += x2 * w2[None, :]
++        acc += x3 * w3[None, :]
++        activated = (acc / (1 + tl.exp(-acc))).to(OUT.dtype.element_ty)
++        tl.store(OUT + row[:, None] * DIM + col[None, :], activated, mask)
++        if MODE == 2 and group < 16:
++            x = activated.to(tl.float32)
++            norm = x / tl.sqrt(tl.sum(x * x, 1) + 1e-6)[:, None]
++            if group < 8:
++                norm *= 128**-0.5
++            tl.store(NORM + row[:, None] * 2048 + col[None, :], norm, row[:, None] < ROWS)
++
++        dest = INTER + cache_idx * I_SLOT + row[:, None] * I_STEP + col[None, :] * I_FEATURE
++        tl.store(dest, x1, mask)
++        tl.store(dest + I_WIN, x2, mask)
++        tl.store(dest + 2 * I_WIN, x3, mask)
++
++        # The stock graph unconditionally replaces the rolling slots with the
++        # last three physical inputs, before the accepted-window scatter.
++        end_window = tl.arange(0, 4)
++        is_live = (end_window[:, None] < 3) & (col[None, :] < DIM)
++        new = tl.load(X + (end_window[:, None] + ROWS - 3) * X_STEP + col[None, :],
++                      is_live, 0.0)
++        tl.debug_barrier()
++        tl.store(base + end_window[:, None] * C_WIN + col[None, :] * C_FEATURE, new, is_live)
++
++
++def ordered_conv(x, weights, state, inter, state_idx, inter_idx, paths,
++                 a, b, log, bias, mode, tile):
++    assert mode == 1 or (mode == 2 and tile == 128)
++    rows, width = x.shape
++    output = x.new_empty((rows, width))
++    norm = x.new_empty((rows, 2048), dtype=torch.float32) if mode == 2 else None
++    gate = x.new_empty((rows, 48), dtype=torch.float32)
++    _conv[(triton.cdiv(width, tile) + 1,)](
++        x, weights, state, inter, state_idx, inter_idx, paths, output,
++        a, b, log, bias, norm, gate, a.stride(0), b.stride(0),
++        x.stride(0), *weights.stride(), *state.stride(), *inter.stride(),
++        width, rows, triton.next_power_of_2(rows), tile, mode, num_warps=2,
++    )
++    return output, (norm, gate)

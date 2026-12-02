@@ -153,3 +153,9 @@ python -m mi210_longctx.verify_dialogue \
 在已应用 `wide-awq-stream.patch` 且启用 gfx90a 原生 FP16 TP2 归约的服务上应用 `wide-xgmi-eight-slot.patch`。设置 `SGLANG_GFX90A_WIDE_TP2_AR=1`，适用的六、七行 AWQ 输出直接写入已注册发布缓冲的前八行，归约只读取有效行。八路仍使用同一缓冲的 56 行和原分派。仅在匹配的图捕获和 TP 组启用。
 
 两张 MI210 使用原权重和归档激活回放 24 次投影、归约和残差归一化。七行从 1.539–1.587 ms 降到 0.904–0.944 ms。交替复用八路 56 行缓冲也逐位一致，总计比对 672 个张量。若每轮 128 次调用都适用，按算子数据估算可省 3.38–3.43 ms。整模型新候选仍待真实回放。[双卡数据](../results/wide-xgmi-eight-slot.json)
+
+## 八槽服务中的单路 GDN 门控
+
+在已有有序树卷积、批量 GDN 重放和六/七节点验证的实验树上应用 `prepared-gdn-eight-slot.patch`。设置 `MI210_GFX90A_PREPARED_GDN=1` 后，单路图共享祖先位置，卷积同时输出 FP32 门控。验证保留逐节点 BF16 状态舍入。其他批量和形状沿用原有分派。
+
+在两张 MI210 上用归档状态、原 AWQ 检查点和归档激活对照生产算子。跨两种宽度、五种树形和两张卡共 20 张图，输出、卷积状态、候选状态及父节点位置逐位一致。七节点的 48 层 GDN 从 1.98–2.01 ms 降到 0.92–1.49 ms。真实近满窗的端到端速度待测。[算子回执](../results/prepared-gdn-eight-slot.json)
