@@ -81,3 +81,9 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 ## 单路受限容量打包 K
 
 在 255,106-token 归档中，受限打包缓存可覆盖 1,992 个已经证明连续且满足对齐条件的 128-token 块。其余块和短请求保留原 FP8 读取。两张 MI210 的 40 组回放均逐位一致。近满窗四次注意力，分支调用版比配对原实现多约 49–70 μs，共用 FP32 矩阵乘版多约 127–157 μs。保留原 FP8 K 分派。[双卡结果](../results/singleton-compact-packed-k.json)
+
+## AWQ 整块跳过筛查
+
+运行 `python -m mi210_longctx.awq_tile_screen CHECKPOINT --groups-per-projection 4` 可在 CPU 上检查原 AWQ 权重，按组比较每个原码与所配零点。原模型的 400 个投影各取中间四组、检查全部输出列，共覆盖 7,798,784 个 16×16 块。样本中没有整块为零。去掉采样参数会尝试完整读取检查点。[汇总](../results/awq-exact-zero-tiles.json)
+
+`python -m mi210_longctx.check_admission` 只通过 GET 检查后端 KV 和 EAGLE 预留、兼容桥槽位及网关长请求上限。用于确认八路切换后的容量条件。
