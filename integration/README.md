@@ -119,3 +119,15 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 ## 目标验证 PV 的概率缩放
 
 用两张 MI210 的归档分数和 V 实测 PV 与分片归并。将原 FP8 查表恢复到未缩放值后，去掉概率的 256 倍补偿，10 组 7 节点回放逐位一致。近 255K 连续槽的单层结果在一张卡上快约 9 μs，另一张卡上慢约 1 μs。折叠 FP16 V 同样做等价变换，20 组逐位一致，但近窗慢约 50 μs。生产候选保留原缩放。[对照数据](../results/target-pv-unscaled-operands.json)
+
+## 六、七行目标验证的 AWQ 权重流
+
+将 `wide-awq-stream.patch` 应用于已支持 gfx90a 宽 AWQ、半对权重和打包组元数据的 SGLang 源树。用以下命令从本仓库的 `integration/native/awq-wide` 构建库。将 `SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR` 指向输出库目录。Gate/SiLU 直接生成下投影需要的激活布局，注意力投影预取下一组权重。矩阵和权重码维持原格式，原模型的 TP2 归约入口继续接收相同形状。
+
+```sh
+cd integration/native/awq-wide
+hipcc -O3 -fPIC -shared --offload-arch=gfx90a -ffp-contract=off gate8_stream.hip -o libwide_awq_stream.so
+export SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR="$PWD"
+```
+
+复测经过当前 SGLang 量化层入口，两张 MI210 的 72 个输出逐位一致。按实测三层及原模型调用数加权，七行各约 10.37–10.53→9.41–9.47 ms。此数值合计投影算子耗时，端到端待真实流量验证。[双卡回执](../results/production-wide-awq-stream.json)

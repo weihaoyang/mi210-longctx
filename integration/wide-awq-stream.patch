@@ -1,0 +1,172 @@
+diff --git a/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py b/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py
+new file mode 100644
+--- /dev/null
++++ b/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py
+@@ -0,0 +1,76 @@
++"""HIP bindings for the exact wide weight-stream operators."""
++import ctypes
++from dataclasses import dataclass
++import logging
++import os
++from functools import lru_cache
++from pathlib import Path
++
++import torch
++
++P = ctypes.c_void_p
++I = ctypes.c_int
++LIB = "libwide_awq_stream.so"
++STREAM_DIR = os.getenv("SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR")
++
++
++@dataclass(frozen=True)
++class PackedWideDown:
++    data: torch.Tensor
++    output_shape: tuple
++
++
++@lru_cache(maxsize=5)
++def _log(role):
++    logging.getLogger(__name__).info("gfx90a wide AWQ weight stream %s dispatched", role)
++
++
++
++@lru_cache(maxsize=4)
++def bind(path, kind):
++    lib = ctypes.CDLL(str(path))
++    if kind == "gate":
++        fn = lib.launch_gate_stream
++        fn.argtypes = [I, I, P, P, P, P, I, P]
++    else:
++        fn = lib.launch_stream
++        fn.argtypes = [I, I, I, P, P, P, P, P]
++    fn.restype = I
++    return fn
++
++
++def project(path, mode, activation, packed, metadata, k, n):
++    out = activation.new_empty((8, n))
++    ptrs = [t.data_ptr() for t in (activation, packed, metadata, out)]
++    stream = torch.cuda.current_stream(out.device).cuda_stream
++    status = bind(path, "linear")(mode, k, n, *ptrs, stream)
++    if status:
++        raise RuntimeError(f"gfx90a wide weight-stream projection returned HIP {status}")
++    return out
++
++
++def gate(path, mode, activation, packed, metadata, rows, stripes=False):
++    out = activation.new_empty((8, 8704))
++    ptrs = [t.data_ptr() for t in (activation, packed, metadata, out)]
++    stream = torch.cuda.current_stream(out.device).cuda_stream
++    status = bind(path, "gate")(mode, int(stripes), *ptrs, rows, stream)
++    if status:
++        raise RuntimeError(f"gfx90a wide weight-stream gate returned HIP {status}")
++    return out
++
++
++def packed_gate(x, qweight, metadata):
++    from sglang.kernels.ops.quantization.awq_gfx90a_wide import pack
++
++    inputs = x.view(-1, 5120)
++    striped = gate(Path(STREAM_DIR) / LIB, 1, pack(inputs, 0, 8),
++                   qweight, metadata, inputs.size(0), stripes=True)
++    _log("gate to packed down")
++    return PackedWideDown(striped, (*x.shape[:-1], 5120))
++
++
++def packed_down(inputs, qweight, metadata):
++    out = project(Path(STREAM_DIR) / LIB, 5, inputs.data, qweight, metadata, 8704, 5120)
++    rows = inputs.output_shape[0]
++    _log("prepacked down")
++    return out[:rows].view(inputs.output_shape)
+diff --git a/python/sglang/kernels/ops/quantization/awq_gfx90a_wide.py b/python/sglang/kernels/ops/quantization/awq_gfx90a_wide.py
+--- a/python/sglang/kernels/ops/quantization/awq_gfx90a_wide.py
++++ b/python/sglang/kernels/ops/quantization/awq_gfx90a_wide.py
+@@ -45,6 +45,7 @@
+ from pathlib import Path
+ 
+ _FOLDER = Path(os.environ["SGLANG_GFX90A_AWQ_WIDE_DIR"])
++_WIDE_STREAM = os.getenv("SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR")
+ _P = ctypes.c_void_p
+ _I = ctypes.c_int
+ _SHAPES = {
+@@ -94,6 +95,14 @@
+     if shape is None or shape[0]!=half_pairs:
+         return None
+     inputs=pack(x,instruction,8)
++    mode = {(5120, 7168): 5, (5120, 8192): 5, (3072, 5120): 5}.get((k, n))
++    if _WIDE_STREAM and rows in (6, 7) and mode is not None:
++        from sglang.kernels.ops.quantization.awq_gfx90a_wide_stream import LIB, _log, project
++
++        out = project(Path(_WIDE_STREAM) / LIB, mode, inputs, qweight, metadata, k, n)
++        _log(shape[1])
++        observe(shape[1])
++        return out[:rows]
+     out=x.new_empty((8,n))
+     status=native("linear")(splits,2,0,2,n//16,inputs.data_ptr(),qweight.data_ptr(),
+                            metadata.data_ptr(),out.data_ptr(),k,n,8,
+diff --git a/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py b/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
+--- a/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
++++ b/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
+@@ -90,7 +90,10 @@
+ _, scalar_types = get_scalar_types()
+ 
+ 
+-def try_fused_gate_silu(layer, x):
++_GFX90A_WIDE_STREAM = os.getenv("SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR")
++
++
++def try_fused_gate_silu(layer, x, down=None):
+     library = getattr(layer, "_gfx90a_gate_silu_library", None)
+     if not library or not isinstance(x, torch.Tensor):
+         return None
+@@ -101,6 +104,22 @@
+     wide = rows == 6 and os.getenv("SGLANG_GFX90A_AWQ_WIDE_DIR")
+     if not (rows == 1 or (_GFX90A_GATE_UP_VERIFY and (rows in (2, 3, 4, 7, 8) or five or wide))):
+         return None
++
++    if (
++        _GFX90A_WIDE_STREAM and rows in (6, 7) and x.ndim == 2 and down is not None
++        and getattr(layer, "_gfx90a_awq_half_pairs", False)
++        and getattr(down, "_gfx90a_awq_ordered", None) == (32, 2)
++        and down.qweight.shape == (8704, 640) and down.scales.shape == (68, 5120)
++        and not getattr(down, "_gfx90a_awq_half_pairs", False)
++        and getattr(down, "input_is_parallel", False)
++        and getattr(down, "bias", None) is None
++        and getattr(layer, "_gfx90a_awq_group_meta", None) is not None
++        and getattr(down, "_gfx90a_awq_group_meta", None) is not None
++        and type(getattr(getattr(down, "scheme", None), "kernel", None)) is AWQLinearKernel
++    ):
++        from sglang.kernels.ops.quantization.awq_gfx90a_wide_stream import packed_gate
++
++        return packed_gate(x, layer.qweight, layer._gfx90a_awq_group_meta)
+ 
+     from sglang.kernels.ops.quantization.awq_gfx90a_gate_silu import gate_silu
+ 
+@@ -189,6 +208,14 @@
+         x: torch.Tensor,
+         bias: Optional[torch.Tensor] = None,
+     ) -> torch.Tensor:
++        if _GFX90A_WIDE_STREAM and not isinstance(x, torch.Tensor):
++            from sglang.kernels.ops.quantization.awq_gfx90a_wide_stream import PackedWideDown, packed_down
++
++            if isinstance(x, PackedWideDown):
++                if bias is not None:
++                    raise ValueError("Packed gfx90a AWQ down projection requires no bias")
++                return packed_down(x, layer.qweight, layer._gfx90a_awq_group_meta)
++
+         qweight = layer.qweight
+         scales = layer.scales
+         qzeros = layer.qzeros
+diff --git a/python/sglang/srt/models/qwen2_moe.py b/python/sglang/srt/models/qwen2_moe.py
+--- a/python/sglang/srt/models/qwen2_moe.py
++++ b/python/sglang/srt/models/qwen2_moe.py
+@@ -252,7 +252,7 @@
+         if getattr(self.gate_up_proj, "_gfx90a_gate_silu_library", None):
+             from sglang.srt.hardware_backend.gpu.quantization.awq_kernels import try_fused_gate_silu
+ 
+-            activated = try_fused_gate_silu(self.gate_up_proj, x)
++            activated = try_fused_gate_silu(self.gate_up_proj, x, self.down_proj)
+             if activated is not None:
+                 x, _ = self.down_proj(activated)
+                 return x
