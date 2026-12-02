@@ -40,3 +40,9 @@
 将 K 预展开为匹配同一 FP32 MFMA 的折叠 FP16 位型，两卡分别穷举 256 个 FP8 编码，并在 192 组对照中检查 QK 分数、PV 分片、LSE 与归并输出，均逐位一致。最快布局采用物理槽分条和每工作组四个 QK tile，近满窗单层为 1.18–1.22 ms，配对对照为 1.07–1.12 ms。继续使用原打包 FP8 K。[single-folded-k.json](../results/single-folded-k.json)
 
 V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分别穷举完整 65,536 个字节对，并检查它们在每个 32 位字的两个位置。240 组 QK、PV、LSE 与归并对照逐位一致。最快全编码方案每层 1.38–1.41 ms，归档全部有限值时的专用方案为 1.31–1.33 ms。同组现有折叠 FP16 路径为 1.07–1.10 ms，继续采用现有路径。[single-pv-byte-permute.json](../results/single-pv-byte-permute.json)
+
+## 单路复用已分配的折叠 V
+
+`singleton-folded-value.patch` 在 `folded-value-sidecar.patch` 后应用。设置 `MI210_GFX90A_SINGLETON_FOLDED_V=1` 后，单路 6/7 验证节点可复用已分配并已注册的折叠 FP16 V 视图。该分派复用原物理槽、分片和归并路径，无需新增 V 缓冲。视图缺失或存在活动的直接层传输时继续走 FP8。
+
+用两张 MI210 回放归档 V 与分数。255,106-token 原始槽序的单层 PV 和归并由 0.769–0.772 ms 降至 0.710–0.716 ms。16 组对照覆盖 6/7 节点、碎片物理槽、较短长度、槽位写入后刷新及直接层传输回退。PV 分片、LSE 和最终 FP16 输出逐位一致。[算子数据](../results/singleton-folded-value.json)
