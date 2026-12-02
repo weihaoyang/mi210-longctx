@@ -1,0 +1,3045 @@
+{
+  "hardware": "Two AMD Instinct MI210 (gfx90a)",
+  "scope": "Paired HIP Graph operator replay using archived Q, K and V with 255,106-token and 32,768-token prefixes.",
+  "variant": "Use the existing PV affine run descriptors to certify 128-token raw K blocks. Keep FP32 MFMA order and indexed fallback.",
+  "network_requests_generated": 0,
+  "permanent_kv_memory_changes": false,
+  "config_order": [
+    "tiles",
+    "fp8_lookup",
+    "direct_buffer_load",
+    "stages",
+    "affine",
+    "expand_in_dot_operand"
+  ],
+  "selected": [
+    4,
+    true,
+    true,
+    1,
+    true,
+    false
+  ],
+  "exact_qk_score_cases": 112,
+  "exact_chain_cases": 32,
+  "chain_checks": [
+    "QK scores",
+    "PV partials",
+    "LSE",
+    "FP16 output"
+  ],
+  "screen": [
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45269425213336945,
+        0.4467941224575043
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45689424872398376,
+        0.43647412955760956
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45501425862312317,
+        0.4321540594100952
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4386640638113022,
+        0.6765463650226593
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4501042515039444,
+        0.6093856394290924
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4381741136312485,
+        0.6594561636447906
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45057424902915955,
+        0.615935742855072
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45519424974918365,
+        0.45036424696445465
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4576241970062256,
+        0.4393041282892227
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45435425639152527,
+        0.43579399585723877
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4390740543603897,
+        0.683916300535202
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4505641758441925,
+        0.6112656891345978
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.43763406574726105,
+        0.6671361923217773
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4511842429637909,
+        0.6156657338142395
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4561641961336136,
+        0.45062412321567535
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4573342502117157,
+        0.43846406042575836
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4546741843223572,
+        0.43516406416893005
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4392440617084503,
+        0.6813263893127441
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4507742375135422,
+        0.6105857491493225
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4388740509748459,
+        0.6631062030792236
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45101411640644073,
+        0.6155757308006287
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.0737706869840622,
+        0.0724906250834465
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07359075173735619,
+        0.07008062303066254
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.0738806240260601,
+        0.07768068462610245
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07363075017929077,
+        0.10359099879860878
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07368062436580658,
+        0.09256087616086006
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07362068817019463,
+        0.10995106399059296
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07415074855089188,
+        0.09520087391138077
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4658844470977783,
+        0.4612843096256256
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4712143689393997,
+        0.44806425273418427
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4685143679380417,
+        0.4445941150188446
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44677412509918213,
+        0.6868164539337158
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4626341909170151,
+        0.6237558722496033
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4454340636730194,
+        0.6696962714195251
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.46318431198596954,
+        0.6304058730602264
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4692443758249283,
+        0.46438436210155487
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4715043753385544,
+        0.451834112405777
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.46811437606811523,
+        0.4480341970920563
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44669418036937714,
+        0.6937664449214935
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4630643129348755,
+        0.6242558062076569
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4468541294336319,
+        0.677906334400177
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4625043720006943,
+        0.630235880613327
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4704243689775467,
+        0.46419431269168854
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4715743809938431,
+        0.45117412507534027
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4699643850326538,
+        0.4479841887950897
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4464941918849945,
+        0.6911563575267792
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.46294431388378143,
+        0.6251257956027985
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4472541809082031,
+        0.6729862689971924
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.46313437819480896,
+        0.6292258203029633
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07425068691372871,
+        0.07312068715691566
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07412062585353851,
+        0.07091068848967552
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07392074912786484,
+        0.07803075015544891
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07407068833708763,
+        0.1040709987282753
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07411075010895729,
+        0.09336087480187416
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07481075078248978,
+        0.11066100001335144
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07419075071811676,
+        0.09577087685465813
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4421626180410385,
+        0.43637262284755707
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44687262177467346,
+        0.42532236874103546
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44527262449264526,
+        0.4235524386167526
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.43322256207466125,
+        0.6728339195251465
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44059255719184875,
+        0.5947234928607941
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.43337249755859375,
+        0.6545538902282715
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4399925619363785,
+        0.6005434989929199
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44486263394355774,
+        0.4394526183605194
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4467526227235794,
+        0.4284426271915436
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44517262279987335,
+        0.4273725003004074
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.43378250300884247,
+        0.6804940104484558
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.440632626414299,
+        0.5969034433364868
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4335426241159439,
+        0.6633239388465881
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4408225566148758,
+        0.6008535027503967
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4462226331233978,
+        0.4404326230287552
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44808268547058105,
+        0.42874249815940857
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4451625496149063,
+        0.42524243891239166
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4343225508928299,
+        0.676503986120224
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4414726197719574,
+        0.5968334972858429
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.43326257169246674,
+        0.6583038568496704
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44149257242679596,
+        0.6020734906196594
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07343043759465218,
+        0.07212043926119804
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07374050095677376,
+        0.07041037455201149
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07369043678045273,
+        0.07744043692946434
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07348043844103813,
+        0.10361062362790108
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07311049848794937,
+        0.09315050020813942
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07365043833851814,
+        0.11088068783283234
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07359043881297112,
+        0.09501056373119354
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4553726762533188,
+        0.4507026970386505
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4608527570962906,
+        0.43982262909412384
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.457622691988945,
+        0.43511249125003815
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44187262654304504,
+        0.6802939474582672
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45166268944740295,
+        0.6083836257457733
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4402525722980499,
+        0.6627938747406006
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1981,
+        982
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4520826190710068,
+        0.6155436336994171
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45843274891376495,
+        0.4539426267147064
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4606725722551346,
+        0.4425725042819977
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45898275077342987,
+        0.43993255496025085
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44160255789756775,
+        0.687993973493576
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45222268998622894,
+        0.6109036207199097
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4413326233625412,
+        0.6687339544296265
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1736,
+        860
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4523226320743561,
+        0.6161735653877258
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4593227505683899,
+        0.4535226821899414
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.46104274690151215,
+        0.44100262224674225
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4580326974391937,
+        0.43722255527973175
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.44211262464523315,
+        0.6841239929199219
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.45219267904758453,
+        0.6104535460472107
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4424026161432266,
+        0.6656138896942139
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "encoding",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        1857,
+        920
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.4523526281118393,
+        0.6156235635280609
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        false,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07429050281643867,
+        0.07337043806910515
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07447043806314468,
+        0.07113043963909149
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        8,
+        true,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07417043671011925,
+        0.07803037762641907
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        true,
+        1,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07413043826818466,
+        0.103880625218153
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        true,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.0746304988861084,
+        0.09372056275606155
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        8,
+        false,
+        true,
+        2,
+        true,
+        false
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07438043877482414,
+        0.11150062456727028
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "config": [
+        4,
+        false,
+        false,
+        1,
+        false,
+        true
+      ],
+      "affine_complete_chunks": [
+        244,
+        114
+      ],
+      "bit_differences": 0,
+      "paired_ms": [
+        0.07424037531018257,
+        0.09579062461853027
+      ]
+    }
+  ],
+  "initial_chain": [
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.3733789920806885,
+        5.292127847671509
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.348368883132935,
+        5.27836799621582
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8168074190616608,
+        0.8055773973464966
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.372929096221924,
+        5.2895283699035645
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.456050157546997,
+        5.358449697494507
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.444320201873779,
+        5.359189510345459
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8733180165290833,
+        0.9896990954875946
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.454430103302002,
+        5.35746955871582
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.362841844558716,
+        5.293071508407593
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.342501640319824,
+        5.282071113586426
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8161148726940155,
+        0.8067748248577118
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.361822128295898,
+        5.295221328735352
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.436952352523804,
+        5.342561721801758
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.42493200302124,
+        5.345841884613037
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.827044814825058,
+        0.8253650069236755
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.435912609100342,
+        5.340941905975342
+      ]
+    }
+  ],
+  "repeated_chain": [
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.362060785293579,
+        5.287739992141724
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.3438005447387695,
+        5.276930093765259
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8108576238155365,
+        0.8087176978588104
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.362490653991699,
+        5.285769939422607
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.425550937652588,
+        5.340060472488403
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.420830965042114,
+        5.342960357666016
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8281178772449493,
+        0.8127077519893646
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.423401355743408,
+        5.338140487670898
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.370871543884277,
+        5.290081024169922
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.35478138923645,
+        5.276081085205078
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8284448087215424,
+        0.81356480717659
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.374791383743286,
+        5.290131092071533
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.434791803359985,
+        5.346191167831421
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1736,
+      "paired_ms": [
+        5.41827130317688,
+        5.34135103225708
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 244,
+      "paired_ms": [
+        0.8139147758483887,
+        0.8074047565460205
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive-return",
+      "bit_differences": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shared_calls": 4,
+      "affine_complete_chunks": 1860,
+      "paired_ms": [
+        5.433661699295044,
+        5.347400903701782
+      ]
+    }
+  ]
+}
