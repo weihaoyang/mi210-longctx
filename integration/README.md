@@ -58,3 +58,11 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 单路目标验证用 PV 已验过的连续物理槽区间计算 128-token 块的基址。分片边界、碎片和树尾保留原索引。保持 K 的原始存储、FP32 MFMA 顺序和分数布局。
 
 双卡 112 组 QK 分数逐位一致。255,106-token 归档中，选中的 QK 内核从 0.447–0.471 ms 降至 0.425–0.448 ms。同图连续执行四次 QK、PV 和归并，复用一次元数据，32 组检查逐位一致。首轮一组 32,768-token 回放耗时上升，复跑两卡四组均缩短，样本全部保留。[实测数据](../results/singleton-affine-raw-qk.json)
+
+两项单路候选已合并成 `singleton-affine-and-folded-v.patch`，对包含折叠 V 注册和 `gfx90a_batch_qk_affine.roots_from_pv` 的运行树应用通过。补丁已包含原单路折叠 V 修改。设置 `MI210_GFX90A_SINGLETON_AFFINE_QK=1` 和 `MI210_GFX90A_SINGLETON_FOLDED_V=1` 分别启用两项分派。组合尚待实机整图验证。
+
+## 近满窗验证图耗时和八路准入
+
+用 `python -m mi210_longctx.verify_trace_budget rank0.trace.json.gz rank1.trace.json.gz` 从 SGLang ROCm profiler 导出中筛选目标验证图。两次历史采集共匹配 40 张单卡图。各采集与 TP rank 的中位图耗时为 35.65–36.13 ms，PV 为 11.85–11.93 ms，QK 为 5.01–5.13 ms，AWQ 四类投影为 10.75–11.44 ms。这些是一段历史 GPU 验证图的耗时。[分阶段数据](../results/near-window-verify-budget.json)
+
+兼容层之前按 262,144 token 每槽计算，2,096,384 个 KV 槽只能公布七路。候选扩到 2,097,408 个 KV 槽，按每路 14 个 EAGLE 预留检查容量，同一后端仍只允许一路冷预填充。有短请求排队时优先留槽。入口逻辑已离线验证八个独立槽位，待服务就绪与真实八路性能验证。[准入回放](../results/near-window-eight-admission.json)

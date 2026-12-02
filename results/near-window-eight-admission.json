@@ -1,0 +1,22 @@
+{
+  "current_backend_pool_tokens": 2096384,
+  "current_bridge_slots": 7,
+  "candidate_pool_tokens": 2097408,
+  "candidate_bridge_slots_simulated": 8,
+  "tested": [
+    "exact capacity boundary",
+    "unsupported allocator refused",
+    "eight distinct long-request slots",
+    "per-worker cold-prefill limit",
+    "already-queued short request priority",
+    "foreign busy-slot exclusion",
+    "cancellation releases capacity"
+  ],
+  "model_requests_sent": 0,
+  "live_deployment": false,
+  "context_window": 262144,
+  "eagle_kv_reserve_per_request": 14,
+  "configured_kv_margin_per_request": 32,
+  "additional_target_kv_and_folded_v_bytes_per_rank": 17825792,
+  "scope": "CPU replay of admission logic and compatibility bridge capacity. No model request, service startup or throughput measurement."
+}

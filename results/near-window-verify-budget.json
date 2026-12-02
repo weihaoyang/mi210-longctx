@@ -1,0 +1,79 @@
+{
+  "scope": "Historical single-request TP2 target-verification GPU traces on two MI210s. Archived diagnostic workloads; no live near-window dialogue throughput.",
+  "dense_layers": 16,
+  "captures": {
+    "awq-gate-tile-meta-v2": [
+      {
+        "verify_graphs": 14,
+        "median_ms": {
+          "attention_pv": 11.845675,
+          "attention_qk": 5.006183,
+          "awq_projections": 10.863497,
+          "gap": 0.001331,
+          "gdn_recurrence_and_conv": 2.166406,
+          "graph_span": 35.797965,
+          "other_kernels": 3.736592,
+          "overlap_between_families": 0,
+          "tp_reduce": 1.315082,
+          "vocabulary_projection": 0.871926
+        },
+        "max_captured_graph_ms": 36.704606,
+        "min_captured_graph_ms": 35.628773
+      },
+      {
+        "verify_graphs": 14,
+        "median_ms": {
+          "attention_pv": 11.930178,
+          "attention_qk": 5.131917,
+          "awq_projections": 10.750812,
+          "gap": 0.004743,
+          "gdn_recurrence_and_conv": 2.060868,
+          "graph_span": 35.654043,
+          "other_kernels": 3.65389,
+          "overlap_between_families": 0,
+          "tp_reduce": 1.23699,
+          "vocabulary_projection": 0.881522
+        },
+        "max_captured_graph_ms": 35.709063,
+        "min_captured_graph_ms": 35.581235
+      }
+    ],
+    "draft-deep-window-v1": [
+      {
+        "verify_graphs": 6,
+        "median_ms": {
+          "attention_pv": 11.864173,
+          "attention_qk": 5.13315,
+          "awq_projections": 11.035524,
+          "gap": 0.0013,
+          "gdn_recurrence_and_conv": 2.014562,
+          "graph_span": 36.127932,
+          "other_kernels": 3.628388,
+          "tp_reduce": 1.591883,
+          "vocabulary_projection": 0.875927
+        },
+        "max_captured_graph_ms": 36.19301,
+        "min_captured_graph_ms": 36.112002
+      },
+      {
+        "verify_graphs": 6,
+        "median_ms": {
+          "attention_pv": 11.850667,
+          "attention_qk": 5.124639,
+          "awq_projections": 11.439939,
+          "gap": 0.001295,
+          "gdn_recurrence_and_conv": 2.141677,
+          "graph_span": 36.082381,
+          "other_kernels": 3.743718,
+          "overlap_between_families": 0,
+          "tp_reduce": 0.921071,
+          "vocabulary_projection": 0.880243
+        },
+        "max_captured_graph_ms": 36.155181,
+        "min_captured_graph_ms": 36.066681
+      }
+    ]
+  },
+  "units": "Milliseconds for each TP rank separately. Medians are taken independently per category.",
+  "method": "Correlate kernels with HIP graph launches, require 16 target QK and 16 target PV kernels, and partition each graph's elapsed time without counting overlaps twice."
+}
