@@ -159,3 +159,13 @@ python -m mi210_longctx.verify_dialogue \
 在已有有序树卷积、批量 GDN 重放和六/七节点验证的实验树上应用 `prepared-gdn-eight-slot.patch`。设置 `MI210_GFX90A_PREPARED_GDN=1` 后，单路图共享祖先位置，卷积同时输出 FP32 门控。验证保留逐节点 BF16 状态舍入。其他批量和形状沿用原有分派。
 
 在两张 MI210 上用归档状态、原 AWQ 检查点和归档激活对照生产算子。跨两种宽度、五种树形和两张卡共 20 张图，输出、卷积状态、候选状态及父节点位置逐位一致。七节点的 48 层 GDN 从 1.98–2.01 ms 降到 0.92–1.49 ms。真实近满窗的端到端速度待测。[算子回执](../results/prepared-gdn-eight-slot.json)
+
+## AWQ 下投影原位码重排
+
+在已应用单路 TP2 直写和宽行 AWQ 的实验树上，应用 `inplace-awq-down.patch`。在 `integration/native/awq-wide` 构建下投影库，并把 `SGLANG_GFX90A_AWQ_INPLACE_CODES_LIB` 设为生成文件的路径。
+
+```sh
+hipcc -O3 -fPIC -shared --offload-arch=gfx90a -ffp-contract=off codepair.hip -o libawq_codepair.so
+```
+
+启动时直接重排已有 4-bit 权重的码位，批量反量化读取同一个缓冲。原隔离实现的副本相当于每卡 1.33 GiB。归档回放中，七行含 24 次投影、XGMI 归约和归一化的图由 0.889–0.893 ms 降到 0.840–0.841 ms。1–8、16、48 和 56 行的实际分派均逐位匹配。这是算子和分派回执，仍待整模型启动和真实近满窗回放。[双卡实测](../results/inplace-awq-down.json)

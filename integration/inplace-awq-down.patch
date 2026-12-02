@@ -1,0 +1,232 @@
+--- /dev/null
++++ b/python/sglang/kernels/ops/quantization/awq_gfx90a_codepair.py
+@@ -0,0 +1,54 @@
++"""Lossless in-place AWQ down-projection code layout for the wide gfx90a kernel."""
++import ctypes
++from functools import lru_cache
++
++import torch
++import triton
++import triton.language as tl
++
++
++@triton.jit
++def _pair_words(Q, COUNT: tl.constexpr, BLOCK: tl.constexpr):
++    i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
++    word = tl.load(Q + i, i < COUNT, 0).to(tl.uint32)
++    paired = ((word & 0xf000000f) | ((word & 0x000000f0) << 12)
++              | ((word & 0x00000f00) >> 4) | ((word & 0x0000f000) << 8)
++              | ((word & 0x000f0000) >> 8) | ((word & 0x00f00000) << 4)
++              | ((word & 0x0f000000) >> 12))
++    tl.store(Q + i, paired, i < COUNT)
++
++
++def pair_in_place(qweight):
++    assert qweight.shape == (8704, 640) and qweight.dtype == torch.int32 and qweight.is_contiguous()
++    count = qweight.numel()
++    _pair_words[(triton.cdiv(count, 1024),)](qweight, count, 1024)
++
++
++@lru_cache(maxsize=1)
++def bind(path):
++    native = ctypes.CDLL(str(path)).mi210_awq_down_codes
++    native.argtypes = [ctypes.c_void_p] * 5
++    native.restype = ctypes.c_int
++    return native
++
++
++def project(path, packed_inputs, qweight, metadata, out=None):
++    if out is None:
++        out = packed_inputs.new_empty((8, 5120))
++    status = bind(path)(*(t.data_ptr() for t in (packed_inputs, qweight, metadata, out)),
++                        torch.cuda.current_stream(out.device).cuda_stream)
++    if status:
++        raise RuntimeError(f"gfx90a paired-code down returned HIP {status}")
++    return out
++
++
++def pack_inputs(x):
++    from sglang.kernels.ops.quantization.awq_gfx90a_wide import pack_wide_rows
++
++    rows, k = x.shape
++    assert 1 <= rows <= 8 and k == 8704 and x.is_contiguous() and x.dtype == torch.float16
++    out = x.new_empty((8 * k,))
++    pack_wide_rows[(triton.cdiv(8*k, 256),)](
++        x.view(torch.int16), out.view(torch.int16), k, 8, rows, 32, 256, num_warps=4,
++    )
++    return out
+--- a/python/sglang/kernels/ops/quantization/awq_gfx90a_ordered.py
++++ b/python/sglang/kernels/ops/quantization/awq_gfx90a_ordered.py
+@@ -84,7 +84,7 @@
+ 
+ @triton.jit
+ def _dequant(P, S, Z, M, W, N: tl.constexpr, MI: tl.constexpr, TILES: tl.constexpr,
+-             HALF_PAIRS: tl.constexpr, BATCH_METADATA: tl.constexpr):
++             HALF_PAIRS: tl.constexpr, BATCH_METADATA: tl.constexpr, PAIRED_CODES: tl.constexpr):
+     if BATCH_METADATA:
+         tile = tl.program_id(0) * TILES
+         group = tl.program_id(1)
+@@ -93,15 +93,26 @@
+         tile = tl.program_id(1) * TILES
+     r = tl.arange(0, TILES * 512)
+     position = group * (32 * N) + tile * 512 + r
+-    if HALF_PAIRS:
+-        pairs = tl.load(P.to(tl.pointer_type(tl.uint32)) + position // 2)
+-        w = unpair_halfword(pairs, position % 2)
+-    else:
+-        w = tl.load(P + position)
+-    w = tl.reshape(w, (TILES * 64, 8)).to(tl.int32)
+-    expanded = tl.interleave(w, w)
+-    expanded = tl.interleave(expanded, expanded)
+-    nibble = (expanded >> ((tl.arange(0, 32)[None, :] % 4) * 4)) & 15
++    if PAIRED_CODES:
++        words = tl.arange(0, TILES * 256)
++        word_position = group * (16 * N) + tile * 256 + words
++        pairs = tl.load(P.to(tl.pointer_type(tl.uint32)) + word_position)
++        expanded = tl.reshape(pairs, (TILES * 64, 4))
++        for _ in tl.static_range(3):
++            expanded = tl.interleave(expanded, expanded)
++        digit = tl.arange(0, 32)[None, :] % 8
++        shift = (digit // 2 + (digit % 2) * 4) * 4
++        nibble = ((expanded >> shift) & 15).to(tl.int32)
++    else:
++        if HALF_PAIRS:
++            pairs = tl.load(P.to(tl.pointer_type(tl.uint32)) + position // 2)
++            w = unpair_halfword(pairs, position % 2)
++        else:
++            w = tl.load(P + position)
++        w = tl.reshape(w, (TILES * 64, 8)).to(tl.int32)
++        expanded = tl.interleave(w, w)
++        expanded = tl.interleave(expanded, expanded)
++        nibble = (expanded >> ((tl.arange(0, 32)[None, :] % 4) * 4)) & 15
+     if MI == 32:
+         code = tl.reshape(nibble, (TILES, 2, 2, 16, 8, 4))
+         code = tl.permute(code, (4, 2, 1, 5, 0, 3))
+@@ -122,7 +133,7 @@
+     k = group * 128 + tl.arange(0,128)
+     tl.store(W + k[:,None]*N+n[None,:],value)
+ 
+-def dequantize(packed, scales, qzeros, instruction, *, half_pairs=False, group_metadata=None):
++def dequantize(packed, scales, qzeros, instruction, *, half_pairs=False, group_metadata=None, paired_codes=False):
+     k, n8 = packed.shape
+     n = n8 * 8
+     use_metadata = group_metadata is not None and (k, n) in (
+@@ -135,7 +146,7 @@
+     output = torch.empty((k, n), device=packed.device, dtype=scales.dtype)
+     _dequant[grid](
+         packed.view(torch.int16), scales, qzeros, group_metadata, output,
+-        n, instruction, tiles, half_pairs, use_metadata, num_warps=warps,
++        n, instruction, tiles, half_pairs, use_metadata, paired_codes, num_warps=warps,
+     )
+     return output
+ 
+--- a/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py
++++ b/python/sglang/kernels/ops/quantization/awq_gfx90a_wide_stream.py
+@@ -20,7 +20,7 @@
+     output_shape: tuple
+ 
+ 
+-@lru_cache(maxsize=8)
++@lru_cache(maxsize=12)
+ def _log(role):
+     logging.getLogger(__name__).info("gfx90a wide AWQ weight stream %s dispatched", role)
+ 
+@@ -70,8 +70,17 @@
+     return PackedWideDown(striped, (*x.shape[:-1], 5120))
+ 
+ 
+-def packed_down(inputs, qweight, metadata):
+-    out = project(Path(STREAM_DIR) / LIB, 5, inputs.data, qweight, metadata, 8704, 5120)
++def _project_down(inputs, qweight, metadata, codepair_lib, out=None):
++    if codepair_lib is not None:
++        from sglang.kernels.ops.quantization.awq_gfx90a_codepair import project as pair_project
++
++        _log("in-place paired-code down")
++        return pair_project(codepair_lib, inputs.data, qweight, metadata, out=out)
++    return project(Path(STREAM_DIR) / LIB, 5, inputs.data, qweight, metadata, 8704, 5120, out=out)
++
++
++def packed_down(inputs, qweight, metadata, *, codepair_lib=None):
++    out = _project_down(inputs, qweight, metadata, codepair_lib)
+     rows = inputs.output_shape[0]
+     _log("prepacked down")
+     return out[:rows].view(inputs.output_shape)
+@@ -125,7 +134,11 @@
+     live = publisher[:rows]
+     if not comm.should_custom_ar(live) or data.data_ptr() == live.data_ptr():
+         return None
+-    project(Path(STREAM_DIR) / LIB, 5, data, layer.qweight, metadata, k, 5120, out=publisher)
++    if isinstance(inputs, PackedWideDown):
++        codepair_lib = getattr(layer, "_gfx90a_awq_inplace_codes_lib", None)
++        _project_down(inputs, layer.qweight, metadata, codepair_lib, out=publisher)
++    else:
++        project(Path(STREAM_DIR) / LIB, 5, data, layer.qweight, metadata, k, 5120, out=publisher)
+     result = comm.custom_all_reduce(live) if reduce else live
+     if result is None:
+         raise RuntimeError("gfx90a wide AWQ direct publication lost the registered collective")
+--- a/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
++++ b/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
+@@ -228,6 +228,17 @@
+                     (3072, 5120, 16, 1),
+                 ):
+                     self._pack_group_metadata(layer)
++                    codepair_lib = os.getenv("SGLANG_GFX90A_AWQ_INPLACE_CODES_LIB")
++                    if (
++                        codepair_lib
++                        and shape == (8704, 5120, 32, 2)
++                        and str(getattr(layer, "prefix", "")).endswith(".mlp.down_proj")
++                    ):
++                        from sglang.kernels.ops.quantization.awq_gfx90a_codepair import bind, pair_in_place
++
++                        bind(codepair_lib)
++                        pair_in_place(packed)
++                        layer._gfx90a_awq_inplace_codes_lib = codepair_lib
+ 
+     def _pack_group_metadata(self, layer):
+         from sglang.kernels.ops.quantization.gfx90a_packed_awq_metadata import pack_group_metadata
+@@ -241,13 +252,16 @@
+         x: torch.Tensor,
+         bias: Optional[torch.Tensor] = None,
+     ) -> torch.Tensor:
++        codepair_lib = getattr(layer, "_gfx90a_awq_inplace_codes_lib", None)
+         if _GFX90A_WIDE_STREAM and not isinstance(x, torch.Tensor):
+             from sglang.kernels.ops.quantization.awq_gfx90a_wide_stream import PackedWideDown, packed_down
+ 
+             if isinstance(x, PackedWideDown):
+                 if bias is not None:
+                     raise ValueError("Packed gfx90a AWQ down projection requires no bias")
+-                return packed_down(x, layer.qweight, layer._gfx90a_awq_group_meta)
++                return packed_down(
++                    x, layer.qweight, layer._gfx90a_awq_group_meta, codepair_lib=codepair_lib,
++                )
+ 
+         qweight = layer.qweight
+         scales = layer.scales
+@@ -288,11 +302,17 @@
+         elif ordered is not None:
+             from sglang.kernels.ops.quantization.awq_gfx90a_ordered import dequantize, linear
+ 
+-            if (
++            compact_input = (
+                 reshaped_x.dtype == torch.float16
+                 and reshaped_x.is_contiguous()
+                 and 1 <= reshaped_x.shape[0] <= 8
+-            ):
++            )
++            if compact_input and codepair_lib is not None:
++                from sglang.kernels.ops.quantization.awq_gfx90a_codepair import pack_inputs, project
++
++                out = project(codepair_lib, pack_inputs(reshaped_x), qweight,
++                              layer._gfx90a_awq_group_meta)[:reshaped_x.shape[0]]
++            elif compact_input:
+                 shape = (reshaped_x.shape[0], reshaped_x.shape[1], scales.shape[1])
+                 if shape not in _GFX90A_ORDERED_AWQ_LOGGED:
+                     logger.info("gfx90a native ordered AWQ selected for %sx%sx%s", *shape)
+@@ -311,6 +331,7 @@
+                     qweight, scales, qzeros, ordered[0],
+                     half_pairs=getattr(layer, "_gfx90a_awq_half_pairs", False),
+                     group_metadata=group_metadata,
++                    paired_codes=codepair_lib is not None,
+                 )
+                 out = torch.matmul(reshaped_x, weights)
+         elif (

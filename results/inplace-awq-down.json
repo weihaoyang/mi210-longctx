@@ -1,0 +1,1721 @@
+{
+  "physical_mi210": 2,
+  "comparison_scope": "AWQ down projection, captured activations and original checkpoint shards",
+  "codepair_layout_bytes_per_weight": 0.5,
+  "old_sidecar_avoided_bytes_per_rank": 1426063360,
+  "dequantization_columns": [
+    "production",
+    "recover packed halfwords",
+    "direct nibble extraction"
+  ],
+  "compact_fp16_graph_ms": [
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 1,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3479218673706055,
+        0.13114949703216552
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 2,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.35632192611694335,
+        0.131949520111084
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 3,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3624755477905274,
+        0.13141508102416993
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 4,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13925193786621093,
+        0.13235591888427733
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 5,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3720595932006836,
+        0.13193031787872314
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 6,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16512087821960447,
+        0.132330322265625
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 7,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16490008354187013,
+        0.13206470012664795
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 8,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.38649806976318357,
+        0.13264071941375732
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 1,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3480178451538086,
+        0.13163588047027588
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 2,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3569202995300293,
+        0.1316551208496094
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 3,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3605779266357422,
+        0.1316678810119629
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 4,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13890314102172852,
+        0.13193350315093993
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 5,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3700147819519043,
+        0.13160072326660155
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 6,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16555928230285644,
+        0.1325095224380493
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 7,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16587285995483397,
+        0.1322790813446045
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 8,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.38692686080932615,
+        0.13253188133239746
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 1,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3586515235900879,
+        0.13555912017822264
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 2,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.37245319366455076,
+        0.13423433780670166
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 3,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.36465795516967775,
+        0.13188230037689208
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 4,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13905993938446043,
+        0.13174470424652102
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 5,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3709172058105469,
+        0.13172872066497804
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 6,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.165028076171875,
+        0.13153031826019287
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 7,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16469847679138183,
+        0.1314279222488403
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 0,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 8,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.38697807312011717,
+        0.13164551734924318
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 1,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.34909189224243165,
+        0.1340450620651245
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 2,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3583238983154297,
+        0.13409627914428712
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 3,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3627623176574707,
+        0.13348187923431398
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 4,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.14085787773132324,
+        0.13411545753479004
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 5,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3721159553527832,
+        0.1342914581298828
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 6,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16613153457641602,
+        0.13460826396942138
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 7,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.1663779354095459,
+        0.13444826126098633
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 8,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.38840398788452146,
+        0.13462106227874757
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 1,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3496294784545898,
+        0.13376667976379394
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 2,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.35834308624267575,
+        0.1341058588027954
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 3,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.36249992370605466,
+        0.13359066009521486
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 4,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.14082907676696776,
+        0.13429784297943115
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 5,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3728999137878418,
+        0.13382108211517335
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 6,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16635233879089356,
+        0.13380825996398926
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 7,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16686749458312988,
+        0.1344994592666626
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 8,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.38799434661865234,
+        0.13498908042907715
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 1,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.8454224777221679,
+        0.21549163818359374
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 2,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.5058218002319336,
+        0.13424345970153806
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 3,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.3638727569580078,
+        0.13410903930664064
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 4,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.14048987865447998,
+        0.1341666603088379
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 5,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.37292875289916994,
+        0.13413147926330565
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 6,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16612510681152343,
+        0.13400668144226074
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 7,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.16611552238464355,
+        0.13420507907867432
+      ],
+      "dequantized_bitwise": true
+    },
+    {
+      "rank": 1,
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 8,
+      "mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.38749519348144534,
+        0.13400025844573976
+      ],
+      "dequantized_bitwise": true
+    }
+  ],
+  "prepacked_down_graph_ms": [
+    {
+      "rank": 0,
+      "stage": "prepacked-down",
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 6,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13519122123718263,
+        0.1219847583770752
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "prepacked-down",
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 7,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.1354600191116333,
+        0.12206156253814697
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "prepacked-down",
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 6,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13537041664123534,
+        0.1221639633178711
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "prepacked-down",
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 7,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.1353416395187378,
+        0.1221479606628418
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "prepacked-down",
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 6,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13512723922729492,
+        0.12239115715026855
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "prepacked-down",
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 7,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.1353448390960693,
+        0.12205833911895753
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "prepacked-down",
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 6,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.1359651803970337,
+        0.1227683401107788
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "prepacked-down",
+      "layers": [
+        0,
+        5,
+        15,
+        21
+      ],
+      "rows": 7,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13604835987091063,
+        0.122745943069458
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "prepacked-down",
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 6,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13611236095428467,
+        0.12286756038665772
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "prepacked-down",
+      "layers": [
+        24,
+        31,
+        39,
+        45
+      ],
+      "rows": 7,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13646118164062498,
+        0.12273953914642334
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "prepacked-down",
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 6,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13619555950164797,
+        0.12264354228973388
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "prepacked-down",
+      "layers": [
+        48,
+        54,
+        59,
+        63
+      ],
+      "rows": 7,
+      "different_elements": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "ms": [
+        0.13621155738830565,
+        0.12279076099395753
+      ]
+    }
+  ],
+  "large_batch_dequant_graph_ms": [
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 0,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.1499145221710205,
+        0.14894171714782714,
+        0.1483209228515625
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 0,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.09914299964904785,
+        0.1098886775970459,
+        0.0990470027923584
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 15,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.1490697193145752,
+        0.14814167976379394,
+        0.14947932243347167
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 15,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.09953339576721192,
+        0.10997187614440918,
+        0.09962300300598144
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 31,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.14913372039794923,
+        0.14848731994628905,
+        0.14870491981506348
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 31,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.09908539772033692,
+        0.11009347915649415,
+        0.09987899780273438
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 47,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.14864731788635255,
+        0.1481417179107666,
+        0.14884568214416505
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 47,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.09918780326843261,
+        0.11054147720336914,
+        0.09984700202941894
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 63,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.1491401195526123,
+        0.1480201244354248,
+        0.1490697193145752
+      ]
+    },
+    {
+      "rank": 0,
+      "stage": "weight-dequantization",
+      "layer": 63,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.09925820350646973,
+        0.11002307891845703,
+        0.09930944442749023
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 0,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.15225000381469728,
+        0.1505027961730957,
+        0.15155879974365236
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 0,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.1008322811126709,
+        0.1109634780883789,
+        0.10108827590942383
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 15,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.15217960357666016,
+        0.15141799926757812,
+        0.15076519966125487
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 15,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.10035867691040039,
+        0.11151391983032227,
+        0.10083868026733399
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 31,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.15197480201721192,
+        0.15097643852233886,
+        0.15142443656921387
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 31,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.10121627807617188,
+        0.11105952262878419,
+        0.10104348182678223
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 47,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.1518083953857422,
+        0.15129003524780274,
+        0.15084199905395507
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 47,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.10101147651672364,
+        0.1112642765045166,
+        0.10082588195800782
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 63,
+      "metadata": false,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.1524612045288086,
+        0.1505156421661377,
+        0.1510468006134033
+      ]
+    },
+    {
+      "rank": 1,
+      "stage": "weight-dequantization",
+      "layer": 63,
+      "metadata": true,
+      "different_elements": [
+        0,
+        0
+      ],
+      "ms": [
+        0.10074268341064453,
+        0.11144991874694825,
+        0.10099867820739745
+      ]
+    }
+  ],
+  "production_function_routes": [
+    {
+      "rank": 0,
+      "layer": 5,
+      "checked_rows": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        16,
+        48,
+        56
+      ],
+      "packed_rows": [
+        6,
+        7
+      ],
+      "nbytes": 22282240,
+      "extra_buffers": 0
+    },
+    {
+      "rank": 0,
+      "layer": 47,
+      "checked_rows": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        16,
+        48,
+        56
+      ],
+      "packed_rows": [
+        6,
+        7
+      ],
+      "nbytes": 22282240,
+      "extra_buffers": 0
+    },
+    {
+      "rank": 1,
+      "layer": 5,
+      "checked_rows": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        16,
+        48,
+        56
+      ],
+      "packed_rows": [
+        6,
+        7
+      ],
+      "nbytes": 22282240,
+      "extra_buffers": 0
+    },
+    {
+      "rank": 1,
+      "layer": 47,
+      "checked_rows": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        16,
+        48,
+        56
+      ],
+      "packed_rows": [
+        6,
+        7
+      ],
+      "nbytes": 22282240,
+      "extra_buffers": 0
+    }
+  ],
+  "xgmi_producer_reduce_and_residual_norm": [
+    {
+      "rank": 0,
+      "rows": 6,
+      "graph_ms": {
+        "direct": 0.8827270269393921,
+        "paired": 0.8233659863471985
+      },
+      "bits": 0,
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 96
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "graph_ms": {
+        "direct": 0.900164008140564,
+        "paired": 0.8353639841079712
+      },
+      "bits": 0,
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 96
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "graph_ms": {
+        "direct": 0.8891260027885437,
+        "paired": 0.8396859765052795
+      },
+      "bits": 0,
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 96
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "graph_ms": {
+        "direct": 0.8928030133247375,
+        "paired": 0.8409640192985535
+      },
+      "bits": 0,
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 96
+    }
+  ],
+  "xgmi_native_library_from_published_source": true,
+  "gpu_library_sha256": "f14e25a6f665271cd94c82fdec425b30df6e69beeac00ab54785f7f5cbb12fb3",
+  "real_request_replay": false,
+  "deployed": false
+}
