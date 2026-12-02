@@ -1,0 +1,53 @@
+{
+  "model_and_serving_arguments_preserved": true,
+  "physical_mi210": 2,
+  "serving": true,
+  "http_status": {
+    "native": 200,
+    "compatibility_bridge": 200,
+    "gateway": 200
+  },
+  "kv_token_capacity_per_rank": 2097408,
+  "request_slots": 8,
+  "context_tokens_per_slot": 262144,
+  "admission_checks": {
+    "backend_tp2": true,
+    "backend_fp8": true,
+    "backend_eagle_page1": true,
+    "backend_eight_sequences": true,
+    "backend_context": true,
+    "backend_eight_full_windows": true,
+    "bridge_eight_full_context_slots": true,
+    "gateway_eight_slots": true,
+    "gateway_eight_long_slots": true,
+    "gateway_context": true,
+    "gateway_ready": true
+  },
+  "dispatch_markers_by_tensor_rank": {
+    "0": {
+      "long_verify_graph": true,
+      "single_mtp_tail": true,
+      "selected_mtp_prefix": true,
+      "awq_attention_inputs": true,
+      "awq_attention_outputs": true,
+      "awq_gate_mlp": true,
+      "awq_down_mlp": true
+    },
+    "1": {
+      "long_verify_graph": true,
+      "single_mtp_tail": true,
+      "selected_mtp_prefix": true,
+      "awq_attention_inputs": true,
+      "awq_attention_outputs": true,
+      "awq_gate_mlp": true,
+      "awq_down_mlp": true
+    }
+  },
+  "raw_tree_commit_enabled": true,
+  "raw_tree_commit_observations": 0,
+  "backend_restart_count": 0,
+  "observed_production_inputs": 0,
+  "qualifying_250k_to_260k_requests": 0,
+  "end_to_end_100_single_and_40_per_stream_b8_verified": false,
+  "generated_replay_requests": 0
+}

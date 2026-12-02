@@ -131,3 +131,7 @@ export SGLANG_GFX90A_AWQ_WIDE_STREAM_DIR="$PWD"
 ```
 
 复测经过当前 SGLang 量化层入口，两张 MI210 的 72 个输出逐位一致。按实测三层及原模型调用数加权，七行各约 10.37–10.53→9.41–9.47 ms。此数值合计投影算子耗时，端到端待真实流量验证。[双卡回执](../results/production-wide-awq-stream.json)
+
+## 双 MI210 整合版上线验证
+
+实际生产启动后，两个 TP rank 各记录七个捕获标记，覆盖长窗目标验证图、单行草稿前缀与 MTP 尾部，以及四类 AWQ 流式分派。后端、兼容桥和接入网关的健康请求均为 HTTP 200。实配每 rank 2,097,408 个 FP8 KV 槽，允许 8 个最多 262,144 token 的请求。原 FP8 树提交的开关已进入生产进程，实际请求派发仍待观测。上线检查只发 GET，近 255K 请求解码吞吐仍待真实回放。[上线回执](../results/production-integrated-capture.json)
