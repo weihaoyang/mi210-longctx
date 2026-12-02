@@ -1,0 +1,164 @@
+{
+  "measurement": "HIP Graph PV and split reduction using archived values and scores on two MI210s",
+  "original_prefix_tokens": 255106,
+  "comparisons": {
+    "raw_fp8": [
+      {
+        "rank": 0,
+        "width": 7,
+        "layout": "archive",
+        "folded_ms": 0.77735,
+        "unscaled_ms": 0.76878
+      },
+      {
+        "rank": 0,
+        "width": 7,
+        "layout": "fragmented",
+        "folded_ms": 0.912202,
+        "unscaled_ms": 0.903912
+      },
+      {
+        "rank": 0,
+        "width": 7,
+        "layout": "short",
+        "folded_ms": 0.246083,
+        "unscaled_ms": 0.242233
+      },
+      {
+        "rank": 1,
+        "width": 7,
+        "layout": "archive",
+        "folded_ms": 0.769057,
+        "unscaled_ms": 0.770417
+      },
+      {
+        "rank": 1,
+        "width": 7,
+        "layout": "fragmented",
+        "folded_ms": 0.912919,
+        "unscaled_ms": 0.905428
+      },
+      {
+        "rank": 1,
+        "width": 7,
+        "layout": "short",
+        "folded_ms": 0.244732,
+        "unscaled_ms": 0.242932
+      }
+    ],
+    "stored_fp16": [
+      {
+        "rank": 0,
+        "width": 6,
+        "layout": "archive",
+        "folded_ms": 0.71762,
+        "unscaled_ms": 0.76934
+      },
+      {
+        "rank": 0,
+        "width": 6,
+        "layout": "fragmented",
+        "folded_ms": 0.859932,
+        "unscaled_ms": 0.850202
+      },
+      {
+        "rank": 0,
+        "width": 6,
+        "layout": "short",
+        "folded_ms": 0.228453,
+        "unscaled_ms": 0.240393
+      },
+      {
+        "rank": 0,
+        "width": 7,
+        "layout": "archive",
+        "folded_ms": 0.71888,
+        "unscaled_ms": 0.77053
+      },
+      {
+        "rank": 0,
+        "width": 7,
+        "layout": "fragmented",
+        "folded_ms": 0.868422,
+        "unscaled_ms": 0.848542
+      },
+      {
+        "rank": 0,
+        "width": 7,
+        "layout": "short",
+        "folded_ms": 0.227313,
+        "unscaled_ms": 0.239623
+      },
+      {
+        "rank": 1,
+        "width": 6,
+        "layout": "archive",
+        "folded_ms": 0.717287,
+        "unscaled_ms": 0.768278
+      },
+      {
+        "rank": 1,
+        "width": 6,
+        "layout": "fragmented",
+        "folded_ms": 0.862849,
+        "unscaled_ms": 0.849809
+      },
+      {
+        "rank": 1,
+        "width": 6,
+        "layout": "short",
+        "folded_ms": 0.230542,
+        "unscaled_ms": 0.238702
+      },
+      {
+        "rank": 1,
+        "width": 7,
+        "layout": "archive",
+        "folded_ms": 0.718737,
+        "unscaled_ms": 0.771128
+      },
+      {
+        "rank": 1,
+        "width": 7,
+        "layout": "fragmented",
+        "folded_ms": 0.866969,
+        "unscaled_ms": 0.849879
+      },
+      {
+        "rank": 1,
+        "width": 7,
+        "layout": "short",
+        "folded_ms": 0.227552,
+        "unscaled_ms": 0.240302
+      }
+    ]
+  },
+  "exact_cases": {
+    "raw_fp8": 10,
+    "stored_fp16": 20
+  },
+  "compared_tensors_per_case": [
+    "fp32_partial_output",
+    "fp32_logsumexp",
+    "fp16_attention_output"
+  ],
+  "edge_conditions": [
+    "forced_probability_underflow",
+    "all_256_fp8_byte_patterns"
+  ],
+  "rejected_probe": {
+    "description": "unscaled probability with unchanged folded V lookup table",
+    "different_cases": 20
+  },
+  "decision": "Keep production folded operands. Removing the scale does not produce a repeatable near-window gain.",
+  "historical_template_budget": {
+    "prompt_tokens": 254979,
+    "timed_tokens": 127,
+    "verify_rounds": 44,
+    "median_decode_token_per_second": 66.777,
+    "mean_ms_per_round": 43.224,
+    "max_ms_per_round_at_100_token_per_second": 28.864,
+    "required_reduction_ms_per_round": 14.361
+  },
+  "whole_model_replayed": false
+}

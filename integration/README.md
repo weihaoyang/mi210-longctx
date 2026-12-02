@@ -115,3 +115,7 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 在 `singleton-mtp-post-select.patch` 后应用 `singleton-mtp-selected-prefix.patch`，设置 `MI210_GFX90A_MTP_SELECT_PREFIX=1`。单路图从设备上的接纳计数直接取得最后一行，FP16 QK 和 PV 只处理这一行，按原分片位置执行 FP32 有序归并，保留六或七个草稿节点的 KV 写入。
 
 两张 MI210 的 160 组归档算子回放覆盖 1–4 个接纳 token、碎片、短窗和非有限尾部。480 个受消费张量逐位一致。253,949-token 七节点注意力从 1.213–1.237 ms 降到 1.037–1.043 ms。该数据来自算子图，完整服务吞吐仍待验证。[回执](../results/singleton-mtp-selected-prefix.json)
+
+## 目标验证 PV 的概率缩放
+
+用两张 MI210 的归档分数和 V 实测 PV 与分片归并。将原 FP8 查表恢复到未缩放值后，去掉概率的 256 倍补偿，10 组 7 节点回放逐位一致。近 255K 连续槽的单层结果在一张卡上快约 9 μs，另一张卡上慢约 1 μs。折叠 FP16 V 同样做等价变换，20 组逐位一致，但近窗慢约 50 μs。生产候选保留原缩放。[对照数据](../results/target-pv-unscaled-operands.json)
