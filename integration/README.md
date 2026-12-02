@@ -175,3 +175,5 @@ hipcc -O3 -fPIC -shared --offload-arch=gfx90a -ffp-contract=off codepair.hip -o 
 在已有六、七节点 EAGLE 树验证的运行树上应用 `verify-packet-eight-slot.patch`，设置 `MI210_GFX90A_VERIFY_PACKET=1`。预测 token、接纳路径与计数共用一个 INT32 缓冲，由 rank 0 一次广播。双卡 C API 在当前设备 stream 广播，备用路径走一次原进程组广播。一个 Triton 核随后写 bonus token 和序列长度。原树验证和 logprob 逻辑沿用。
 
 双 MI210 用归档 token 与树元数据回放。1、2、4、8 路及六、七节点的 1,280 项对照逐位一致。七节点的树验证、广播和元数据阶段，单路从 0.678–0.697 ms 降到 0.303–0.332 ms，八路从 0.606–0.608 ms 降到约 0.290–0.291 ms。以上时段从已有目标候选 ID 开始，整体请求吞吐待实测。[双卡回执](../results/verify-packet-eight-slot.json)
+
+AWQ 原位码重排和单次广播已合并上线。两张 MI210 的启动日志均确认原位下投影、XGMI 直写和原有图分派，兼容桥和网关枚举八个 262,144-token 槽。广播开关已在运行进程核实，首次真实请求分派仍待观测。启动在本地监听就绪后冻结调度与分词进程的静态 GC 对象。
