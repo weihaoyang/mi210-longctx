@@ -1,0 +1,38 @@
+{
+  "physical_mi210": 2,
+  "method": "HIP Graph replay of archived draft-layer K/V and model activations",
+  "prefix_tokens": 253949,
+  "accepted_count": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "exact_cases": 160,
+  "exact_tensors": 480,
+  "unused_attention_rows_zero": true,
+  "near_prefix_graph_ms": {
+    "6": {
+      "four_query_rows": [
+        1.212965,
+        1.238501
+      ],
+      "final_accepted_query": [
+        1.036568,
+        1.042963
+      ]
+    },
+    "7": {
+      "four_query_rows": [
+        1.213093,
+        1.236554
+      ],
+      "final_accepted_query": [
+        1.037229,
+        1.043496
+      ]
+    }
+  },
+  "whole_model_replayed": false,
+  "production_deployed": false
+}

@@ -111,3 +111,7 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 在 `singleton-mtp-tail.patch` 后应用 `singleton-mtp-post-select.patch`，再加 `MI210_GFX90A_MTP_POST_SELECT=1` 可把单路注意力后的 O 投影、MLP 和最终归一化也缩至最后接纳的一行。需原 Qwen MTP 的 FP16 未量化投影。单路只计算一次选行，仍提交全部原 KV 槽，原多路图保持其形状。
 
 使用原权重和归档激活的双卡 RCCL 算子回放，单路七节点后半段 0.469→0.417 ms，64 组共 768 个有效张量逐位一致。候选整模启动与真实流量还待验证。[回执](../results/singleton-mtp-post-select.json)
+
+在 `singleton-mtp-post-select.patch` 后应用 `singleton-mtp-selected-prefix.patch`，设置 `MI210_GFX90A_MTP_SELECT_PREFIX=1`。单路图从设备上的接纳计数直接取得最后一行，FP16 QK 和 PV 只处理这一行，按原分片位置执行 FP32 有序归并，保留六或七个草稿节点的 KV 写入。
+
+两张 MI210 的 160 组归档算子回放覆盖 1–4 个接纳 token、碎片、短窗和非有限尾部。480 个受消费张量逐位一致。253,949-token 七节点注意力从 1.213–1.237 ms 降到 1.037–1.043 ms。该数据来自算子图，完整服务吞吐仍待验证。[回执](../results/singleton-mtp-selected-prefix.json)
