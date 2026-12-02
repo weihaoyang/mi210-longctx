@@ -101,3 +101,9 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 在具备折叠 V 副本的双 MI210 实验树上应用 `raw-accepted-tree-commit.patch`，再设置 `MI210_GFX90A_RAW_TREE_COMMIT=1`。这条路径限单路六或七节点 EAGLE 树与 16 层 NHD FP8 KV。一个核完成所有接纳 KV 搬移、目标层折叠 V 更新、预测 ID 和隐藏态重排。其它缓存布局、校验模式及不支持的形状走原提交。
 
 两张 MI210 的 12 组算子回放中，418 个有效 KV、折叠 V、预测 ID 和隐藏态张量逐位一致。七节点的 HIP Graph 提交阶段从 33.24–41.32 μs 降到 11.25–13.36 μs。整模型速度仍待真实请求验证。[回放数据](../results/raw-accepted-tree-commit.json)
+
+## 八槽服务中的单路 MTP 补写
+
+应用 `singleton-mtp-tail.patch` 后，设置 `MI210_GFX90A_TRIM_DRAFT_EXTEND=1` 可在已启用 `MI210_GFX90A_ACCEPTED_DRAFT_ATTENTION=1` 的双 MI210 八槽配置中裁剪单路图。KV 仍写入原六或七个节点。前缀注意力只算最多四个可接纳行，词表只投影最后接纳行。复用原批量图、输出缓冲和缓存格式。
+
+两张 MI210 的 40 组算子回放中，120 个有效输出及中间张量逐位一致。七节点约 253,949-token 前缀的注意力从 1.622–1.628 ms 降到 1.205–1.230 ms。另用 CPU 验证六、七节点和单路、多路图选择，整模启动与真实流量验证待完成。[双卡回执](../results/singleton-mtp-tail.json)

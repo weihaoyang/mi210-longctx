@@ -1,0 +1,272 @@
+--- a/python/sglang/kernels/ops/attention/verify_splitkv.py
++++ b/python/sglang/kernels/ops/attention/verify_splitkv.py
+@@ -528,6 +528,7 @@
+     V_HEAD_DIM: tl.constexpr,
+     BLOCK_DMODEL: tl.constexpr,
+     BLOCK_DV: tl.constexpr,
++    ACTIVE_ROWS: tl.constexpr = 0,
+ ):
+     cur_batch = tl.program_id(0)
+     cur_head = tl.program_id(1)
+@@ -541,6 +542,10 @@
+     cur_q_start = tl.load(qo_indptr + cur_batch)
+     l_ext = tl.load(qo_indptr + cur_batch + 1) - cur_q_start
+     mask_l = offs_l < l_ext
++    if ACTIVE_ROWS:
++        prefix_rows = mask_l & (offs_l < ACTIVE_ROWS)
++    else:
++        prefix_rows = mask_l
+ 
+     # ---- (a) combine prefix splits (logsumexp) ----------------------------
+     # lse: [N_SPLITS, L_EXT]
+@@ -552,7 +557,7 @@
+     )
+     lse = tl.load(
+         offs_lse + Att_Lse,
+-        mask=mask_l[None, :],
++        mask=prefix_rows[None, :],
+         other=float("-inf"),
+     )  # [N_SPLITS, L_EXT]
+     m_p = tl.max(lse, 0)  # [L_EXT]
+@@ -570,7 +575,7 @@
+     )
+     ao = tl.load(
+         offs_ao + Att_Out,
+-        mask=mask_l[None, :, None] & (offs_dv[None, None, :] < V_HEAD_DIM),
++        mask=prefix_rows[None, :, None] & (offs_dv[None, None, :] < V_HEAD_DIM),
+         other=0.0,
+     )  # [N_SPLITS, L_EXT, Dv]
+     o_prefix = tl.sum(ao * w[:, :, None], 0)  # [L_EXT, Dv]
+@@ -629,6 +634,8 @@
+     wd = tl.exp(lse_draft - m)
+     o = (o_prefix * wp[:, None] + o_draft * wd[:, None]) / (wp + wd)[:, None]
+ 
++    if ACTIVE_ROWS:
++        o = tl.where(prefix_rows[:, None], o, 0.)
+     offs_oo = (
+         (cur_q_start + offs_l)[:, None] * stride_oobs
+         + cur_head * stride_ooh
+@@ -713,6 +720,7 @@
+         k_scale,
+         v_scale,
+         kv_prefix_limit=None,
++        draft_active_rows=0,
+     ):
+         reuse = (
+             _REUSE_DRAFT_HEADS and self.fp16_prefix and self.group == 6
+@@ -761,8 +769,10 @@
+                     (2, triton.cdiv(_TILED_DRAFT_CAPACITY, 32), score_rows, 32),
+                     dtype=torch.float32, device=q_extend.device,
+                 )
++            active_rows = 4 if wide and draft_active_rows == 4 else 0
++            prefix_q = q_extend[:active_rows] if active_rows else q_extend
+             args = (
+-                q_extend, k_buffer, v_buffer, qo_indptr, kv_indptr, kv_indices,
++                prefix_q, k_buffer, v_buffer, qo_indptr, kv_indptr, kv_indices,
+                 self.att_out, self.att_lse, self._tiled_draft_scores, _TILED_DRAFT_CAPACITY,
+                 sm_scale, k_scale, v_scale, (4, 6, 64, 2, 1, True),
+             )
+@@ -770,6 +780,9 @@
+                 from sglang.kernels.ops.attention.gfx90a_draft_extend_prefetched import launch as launch_prefetched
+ 
+                 launch_prefetched(*args, 4)
++                if active_rows and "active-four" not in _WIDE_DRAFT_LOGGED:
++                    logging.getLogger(__name__).info("gfx90a four-row draft prefix in padded graph")
++                    _WIDE_DRAFT_LOGGED.add("active-four")
+                 if wide and self.l_ext not in _WIDE_DRAFT_LOGGED:
+                     logging.getLogger(__name__).info(
+                         "gfx90a wide packed draft extend attention dispatched for %d rows", self.l_ext
+@@ -788,7 +801,7 @@
+                     kv_prefix_limit,
+                 )
+                 _TILED_DRAFT_LOGGED = True
+-            return
++            return active_rows
+         global _TILED_DRAFT_REJECTION_LOGGED
+         if reuse and _USE_TILED_DRAFT and not _TILED_DRAFT_REJECTION_LOGGED:
+             logging.getLogger(__name__).info(
+@@ -895,7 +908,7 @@
+         )
+ 
+     def _run_combine_kernel(
+-        self, bs, q_extend, k_extend, v_extend, o_out, qo_indptr, sm_scale
++        self, bs, q_extend, k_extend, v_extend, o_out, qo_indptr, sm_scale, active_rows=0
+     ):
+         grid = (bs, self.h_q)
+         _verify_combine_stage2[grid](
+@@ -929,6 +942,7 @@
+             V_HEAD_DIM=self.v_head_dim,
+             BLOCK_DMODEL=triton.next_power_of_2(self.head_dim),
+             BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
++            ACTIVE_ROWS=active_rows,
+             # num_warps=1 was tuned for tiny N_SPLITS; at 32 splits the [32,L,DV]
+             # fp32 partial read is 256KB/head and 96 single-warp programs leave
+             # the device idle (422us/layer at 128k vs 48us at 4 warps, MI210).
+@@ -951,6 +965,7 @@
+         k_scale=1.0,
+         v_scale=1.0,
+         kv_prefix_limit=None,
++        draft_active_rows=0,
+     ):
+         if o_out is None:
+             o_out = torch.empty(
+@@ -962,7 +977,7 @@
+         # scratch buffers stay max_bs-sized (only the first bs slices are touched).
+         bs = qo_indptr.shape[0] - 1
+         # 1. prefix split-KV
+-        self._run_prefix_kernel(
++        active_rows = self._run_prefix_kernel(
+             bs,
+             q_extend,
+             k_buffer,
+@@ -974,6 +989,7 @@
+             k_scale,
+             v_scale,
+             kv_prefix_limit,
++            draft_active_rows,
+         )
+         # 2+3+4. fused combine + draft-draft + merge
+         self._run_combine_kernel(
+@@ -984,6 +1000,7 @@
+             o_out,
+             qo_indptr,
+             sm_scale,
++            active_rows or 0,
+         )
+         return o_out
+ 
+@@ -1141,6 +1158,7 @@
+     max_bs=None,
+     fp16_prefix=False,
+     kv_prefix_limit=None,
++    draft_active_rows=0,
+ ):
+     """Drop-in for extend_attention_fwd on the EAGLE target-verify (topk=1)
+     shape. Returns True if it ran (o_extend written), False if the case is
+@@ -1240,6 +1258,7 @@
+         k_scale=k_scale,
+         v_scale=v_scale,
+         kv_prefix_limit=kv_prefix_limit,
++        draft_active_rows=draft_active_rows,
+     )
+ 
+     return True
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -1753,6 +1753,9 @@
+                 max_bs=self.req_to_token_pool.size,
+                 **({
+                     "fp16_prefix": True,
++                    "draft_active_rows": 4 if (
++                        getattr(forward_batch.spec_info, "mi210_singleton_tail", False)
++                    ) else 0,
+                     "kv_prefix_limit": min(self.req_to_token.shape[1], kv_indices.numel()),
+                 } if split_draft_extend else {}),
+             )
+--- a/python/sglang/srt/speculative/eagle_draft_extend_cuda_graph_runner.py
++++ b/python/sglang/srt/speculative/eagle_draft_extend_cuda_graph_runner.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import contextlib
++import logging
+ import os
+ from dataclasses import dataclass
+ from typing import TYPE_CHECKING, Callable, Optional
+@@ -147,6 +148,12 @@
+             and model.fc.weight.dtype == torch.float16
+             and model.model.start_layer == 0 and model.model.end_layer == 1
+         )
++        self._mi210_singleton_tail = (
++            self._mi210_accepted_attention
++            and 1 in self.capture_bs
++            and os.getenv("MI210_GFX90A_TRIM_DRAFT_EXTEND") == "1"
++            and torch.cuda.get_device_properties(model_runner.device).gcnArchName.split(":")[0] == "gfx90a"
++        )
+         self.max_num_token = self.max_bs * self.captured_req_width
+ 
+         self.draft_extend_attn_backend.init_cuda_graph_state(
+@@ -325,6 +332,18 @@
+             ):
+                 return False
+ 
++        if self._mi210_singleton_tail and cuda_graph_bs == 1:
++            if (
++                spec_info is None
++                or spec_info.num_front_tokens
++                or spec_info.num_accept_tokens is None
++                or spec_info.num_correct_drafts is None
++                or spec_info.num_accept_tokens.numel() != 1
++                or forward_batch.input_ids.numel() != self.captured_req_width
++                or not forward_batch.forward_mode.is_draft_extend_v2()
++            ):
++                return False
++
+         is_bs_supported = (
+             self.backend.can_run(forward_batch, self._make_graph_key(cuda_graph_bs))
+             if self.disable_padding
+@@ -364,7 +383,12 @@
+         )
+         num_correct_drafts = buffers.num_correct_drafts[:bs]
+         num_accept_tokens = buffers.num_accept_tokens[:bs]
+-        next_token_logits_buffer = buffers.next_token_logits_buffer[:num_tokens]
++        singleton_tail = self._mi210_singleton_tail and bs == 1
++        next_token_logits_buffer = buffers.next_token_logits_buffer[
++            :1 if singleton_tail else num_tokens
++        ]
++        if singleton_tail:
++            num_accept_tokens.fill_(1)
+ 
+         # pruned_states = num_tokens (all tokens)
+         num_tokens_for_logprob = num_tokens
+@@ -433,8 +457,11 @@
+             ]
+ 
+         spec_info.mi210_accepted_attention = self._mi210_accepted_attention and bs == 8
++        spec_info.mi210_singleton_tail = singleton_tail
+ 
+         def run_once():
++            if singleton_tail:
++                spec_info.select_index = (num_accept_tokens - 1).to(torch.int64)
+             self.draft_extend_attn_backend.init_forward_metadata_in_graph(forward_batch)
+ 
+             # Clean intermediate result cache for DP attention
+@@ -491,6 +518,10 @@
+                     capture_inputs=None,
+                     post_warmup_hook=post_warmup_hook,
+                 )
++
++        if singleton_tail:
++            num_accept_tokens.fill_(self.captured_req_width)
++            logging.getLogger(__name__).info("gfx90a singleton selected vocabulary graph captured")
+ 
+     def execute(self, forward_batch: ForwardBatch):
+         assert forward_batch.out_cache_loc is not None
+--- a/python/sglang/srt/speculative/eagle_worker_v2.py
++++ b/python/sglang/srt/speculative/eagle_worker_v2.py
+@@ -1106,13 +1106,18 @@
+             dsa_seed_topk_indices = dsa_extend_topk_capture[select_index]
+ 
+         # Reorganize the spec info for the next batch
+-        draft_logits_output.next_token_logits = draft_logits_output.next_token_logits[
+-            select_index
+-        ]
+-        if draft_logits_output.hidden_states is not None:
+-            draft_logits_output.hidden_states = draft_logits_output.hidden_states[
+-                select_index
+-            ]
++        selected_in_graph = (
++            can_run_decode_cuda_graph
++            and getattr(self.cuda_graph_runner_for_draft_extend, "_mi210_singleton_tail", False)
++            and len(batch.seq_lens) == 1
++            and draft_logits_output.next_token_logits.shape[0] == 1
++        )
++        if not selected_in_graph:
++            draft_logits_output.next_token_logits = draft_logits_output.next_token_logits[select_index]
++        if draft_logits_output.hidden_states is not None and (
++            not selected_in_graph or draft_logits_output.hidden_states.shape[0] != len(batch.seq_lens)
++        ):
++            draft_logits_output.hidden_states = draft_logits_output.hidden_states[select_index]
+         # The draft-extend graph only anchors full logits; selected-row topk is
+         # owned by the worker for both graph and eager paths.
+         if get_spec().speculative_use_rejection_sampling:

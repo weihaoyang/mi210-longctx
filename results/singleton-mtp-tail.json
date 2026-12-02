@@ -1,0 +1,49 @@
+{
+  "physical_gpus": 2,
+  "attention_operator_cases": 40,
+  "exact_active_tensors": 120,
+  "inactive_rows_zero": true,
+  "near_window_lengths": [
+    253949,
+    253949
+  ],
+  "timings": {
+    "6": {
+      "old_ms": [
+        1.6093992233276366,
+        1.617624855041504
+      ],
+      "new_ms": [
+        1.2064587910970053,
+        1.2313000361124673
+      ]
+    },
+    "7": {
+      "old_ms": [
+        1.62227414449056,
+        1.6281375885009766
+      ],
+      "new_ms": [
+        1.2047414143880208,
+        1.2302392323811848
+      ]
+    }
+  },
+  "runner": {
+    "checked": 28,
+    "schemas": [
+      "batch eight",
+      "dynamic last accepted index",
+      "front",
+      "mode",
+      "multi",
+      "multi-request shape retained",
+      "no accept",
+      "singleton",
+      "width"
+    ],
+    "gpu_graph": false
+  },
+  "live_deployment": false,
+  "model_requests_sent": 0
+}
