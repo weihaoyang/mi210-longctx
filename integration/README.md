@@ -70,10 +70,14 @@ V 缓存实验把两次字节拆位改成 gfx90a 的 `v_perm_b32`。两张卡分
 
 用 `python -m mi210_longctx.verify_trace_budget rank0.trace.json.gz rank1.trace.json.gz` 从 SGLang ROCm profiler 导出中筛选目标验证图。两次历史采集共匹配 40 张单卡图。各采集与 TP rank 的中位图耗时为 35.65–36.13 ms，PV 为 11.85–11.93 ms，QK 为 5.01–5.13 ms，AWQ 四类投影为 10.75–11.44 ms。这些是一段历史 GPU 验证图的耗时。[分阶段数据](../results/near-window-verify-budget.json)
 
-兼容层之前按 262,144 token 每槽计算，2,096,384 个 KV 槽只能公布七路。候选扩到 2,097,408 个 KV 槽，按每路 14 个 EAGLE 预留检查容量，同一后端仍只允许一路冷预填充。有短请求排队时优先留槽。入口逻辑已离线验证八个独立槽位，待服务就绪与真实八路性能验证。[准入回放](../results/near-window-eight-admission.json)
+兼容层之前按 262,144 token 每槽计算，2,096,384 个 KV 槽只能公布七路。候选扩到 2,097,408 个 KV 槽，在此容量继续分配原有的折叠 V，并按每路 14 个 EAGLE 预留检查容量，同一后端仍只允许一路冷预填充。有短请求排队时优先留槽。入口逻辑已离线验证八个独立槽位，待服务就绪与真实八路性能验证。[准入回放](../results/near-window-eight-admission.json)
 
 ## 真实近满窗流量计时
 
 `near-window-decode-observer.patch` 在 SGLang 的 tokenizer manager 交接点统计 250,000–260,000 输入 token 的流式请求。设置 `SGLANG_NEAR_WINDOW_DECODE_METRICS=1` 后，完成时输出 `NearWindowDecode` 日志，包含首 token、缓存命中数、解码速率，以及有充分时间重叠时的八路逐路计数。日志只含计数及时间，不保存正文、token ID 或请求标识。启用此补丁需要服务重启，CPU 回放已通过。该结果反映服务内部交接时间，客户端可见速度和输出逐位一致性由端到端回放另行验证。[计时逻辑测试](../results/near-window-decode-observer.json)
 
 回放真实归档可设置 `--min-input-tokens 250000 --max-input-tokens 260000 --require-cold-first --verify-output`。前两项在发请求前核对长度，冷启动检查要求所有首轮流均明确回报零个缓存 token。
+
+## 单路受限容量打包 K
+
+在 255,106-token 归档中，受限打包缓存可覆盖 1,992 个已经证明连续且满足对齐条件的 128-token 块。其余块和短请求保留原 FP8 读取。两张 MI210 的 40 组回放均逐位一致。近满窗四次注意力，分支调用版比配对原实现多约 49–70 μs，共用 FP32 矩阵乘版多约 127–157 μs。保留原 FP8 K 分派。[双卡结果](../results/singleton-compact-packed-k.json)
