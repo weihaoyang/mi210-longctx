@@ -7,6 +7,23 @@ multi-optimization path is not an exact-output result (5/32 token-ID matches,
 0/32 logprob/top-5 matches; cold TTFT rose). A 255K archived operator replay is
 not an end-to-end 255K throughput measurement. Keep those distinctions.
 
+## 0. Check accelerator availability without allocating memory
+
+On a Linux MI210 host, the read-only preflight checks the ROCm process-to-device
+mapping, per-card VRAM, physical UUID, gfx90a identity and one-hop XGMI topology.
+It requires at least two stable observations and excludes reserved devices:
+
+```bash
+python -m mi210_longctx.gpu_preflight --exclude-uuid GPU-REPLACE_WITH_RESERVED_UUID
+```
+
+Pass every reserved UUID separately. Exit 1 means no stable idle pair; an error
+means the inventory could not be verified. Neither is permission to launch.
+An idle snapshot is not a reservation; coordinate with the host owner and
+recheck both devices, available system memory, and dedicated ports immediately
+before launch. Never clear a production cache or stop another workload to
+obtain an experimental slot.
+
 ## 1. Freeze a public synthetic workload
 
 Use the local tokenizer already installed on the serving machine. No private
