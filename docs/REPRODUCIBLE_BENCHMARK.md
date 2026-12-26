@@ -94,6 +94,22 @@ python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
 python -m mi210_longctx.replay_compare control-receipt.json candidate-receipt.json --require-exact --require-known-process-state
 ```
 
+For a formal KV-empty acceptance, collect four independent one-pass receipts
+(`a1.json`, `a2.json`, `b1.json`, `b2.json`) with the same declared process
+state, the same fixed configuration, and separately verified zero cached
+tokens. Run the matrix gate:
+
+```bash
+python -m mi210_longctx.replay_matrix a1.json a2.json b1.json b2.json
+```
+
+It rejects duplicate request-start timestamps and changed self-repeat
+manifests, and exits nonzero if **either self-repeat** or either cross-variant
+pair differs. In particular, exact A1/B1 and A2/B2 matches do not excuse
+A1/A2 or B1/B2 differences. Distinct client timestamps help catch accidental
+receipt reuse; they do not attest process identity. Run one matrix per process
+state and capture actual scheduler grouping independently.
+
 The comparator rejects mismatched base manifests, input identities, concurrency,
 admission modes, phase counts, process-state declarations and cache counts; normal terminal reasons are
 required. It reports exact token IDs, logprobs and top-5 serialized-output
