@@ -86,3 +86,10 @@ python -m mi210_longctx.dialogue_speed \
 ## 可复现 A/A 与 A/B 验收
 
 [公开合成负载与复测协议](docs/REPRODUCIBLE_BENCHMARK.md)：统一输入、模型/运行时标识与调度配置，定位第一处输出差异，分阶段统计性能。CPU 测试仅验证回放工具，不代表新的 GPU 性能实测。
+
+### 原生库构建复现
+
+使用 `bash scripts/build_wide.sh` 可构建已公开的 AWQ 流式与 code-pair 两个原生库。
+在独立 ROCm 7.2.4 环境中，两者重新编译后的 SHA-256 均与归档运行库一致。
+本次仅验证构建，不执行 GPU 推理，不代表完整 SGLang 补丁链或长上下文性能已通过验收。
+[构建凭据](results/native-build-reproduction.json) · [验收协议](docs/REPRODUCIBLE_BENCHMARK.md)

@@ -64,7 +64,7 @@ and output budget. Change only one independent factor (for example XGMI versus
 RCCL). For cold passes, flush the cache only on a dedicated test server before
 each receipt and require observed cached_tokens == 0 on every stream.
 The first measured phase is called cold by the client; use
-`--require-cold-first` to reject nonzero or missing cache counts. subsequent phases are replays, not guaranteed
+`--require-cold-first` to reject nonzero or missing cache counts. Subsequent phases are replays, not guaranteed
 cache hits. Record actual engine/kernel revision in each variant when the
 build itself changes, using an identical base and clearly declaring the diff.
 
@@ -133,3 +133,26 @@ rewritten prefix, changed cache/input/manifest, and synthetic exact length.
 They validate evidence collection, not GPU performance. Build and GPU tests
 need an isolated Linux ROCm environment. Do not claim new measurements from
 the CPU fixture.
+
+## 6. Rebuild the public AWQ streaming and code-pair libraries
+
+On Linux with ROCm 7.2.4 (HIP 7.2.53211, AMD Clang 22.0.0git), run:
+
+```bash
+HIPCC=/opt/rocm/bin/hipcc bash scripts/build_wide.sh
+(cd build/wide && sha256sum -c binaries.sha256)
+```
+
+The build compiles the two published gfx90a implementations serially and writes
+source hashes, binary hashes and the compiler identity. It does not issue a GPU
+workload or install into a serving environment. A recorded isolated rebuild of
+both public libraries matched their archived runtime binaries byte-for-byte
+by SHA-256. See [the build receipt](../results/native-build-reproduction.json).
+The build uses relative source/output names in an isolated directory: an absolute
+output pathname changed the ELF dynamic symbol tables and HIP fatbin even though
+the host .text section was identical. A one-factor code-pair rebuild confirmed
+two relative-output repetitions matched the archived binary, whereas an absolute
+output did not. Preserve the failed attempt as an explicit negative control.
+The build receipt does not establish that all other native extensions or the
+complete SGLang patch stack are independently reproducible. GPU correctness
+and performance remain separate gates.

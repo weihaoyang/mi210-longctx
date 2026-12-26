@@ -1,0 +1,77 @@
+{
+  "scope": "Native compilation on Linux ROCm, no GPU workload; no performance or output-quality claim. Produced binaries match the archived runtime libraries by SHA-256, not merely ABI.",
+  "base_public_commit": "6ad6bd0515252c33f8e22a666991e5f8570ddf32",
+  "rocm": "7.2.4",
+  "compiler": [
+    "HIP version: 7.2.53211-97f5574fe2",
+    "AMD clang version 22.0.0git (https://github.com/RadeonOpenCompute/llvm-project roc-7.2.4 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+  ],
+  "architecture": "gfx90a",
+  "flags": [
+    "-O3",
+    "-fPIC",
+    "-shared",
+    "--offload-arch=gfx90a",
+    "-ffp-contract=off"
+  ],
+  "source_files": [
+    {
+      "path": "integration/native/awq-wide/codepair.hip",
+      "sha256": "8a5293e9c3f45225aa3a5c2f27bd636e889a51271b0371d0b4cf9829f1f97175"
+    },
+    {
+      "path": "integration/native/awq-wide/gate8_stream.hip",
+      "sha256": "5f289820351dec61089b5b88508da6272b06cafd0dd7f6f71ea15ea97ad84f01"
+    },
+    {
+      "path": "integration/native/awq-wide/projection8_codepair.hip",
+      "sha256": "72e7d453fa3a643b4f908425c3e83b08fb1d4eca9aba43faf2ec45d016c7c38c"
+    },
+    {
+      "path": "integration/native/awq-wide/projection8_stream.hip",
+      "sha256": "c583c06fe07b209a8ccfee3c376fae41a562299d6629b459e400eaa714af487c"
+    }
+  ],
+  "builds": [
+    {
+      "output": "libwide_awq_stream.so",
+      "entry_source": "gate8_stream.hip",
+      "sha256": "272599b06008fbfbc11e155ff67b20e7e2e7f353a4e3d35014fc1a4e448e39b4",
+      "bytes": 310520,
+      "exported_entrypoints": [
+        "launch_gate_stream",
+        "launch_stream"
+      ],
+      "matches_archived_runtime_binary": true
+    },
+    {
+      "output": "libawq_codepair.so",
+      "entry_source": "codepair.hip",
+      "sha256": "f14e25a6f665271cd94c82fdec425b30df6e69beeac00ab54785f7f5cbb12fb3",
+      "bytes": 24960,
+      "exported_entrypoints": [
+        "mi210_awq_down_codes",
+        "mi210_awq_pack_codes"
+      ],
+      "matches_archived_runtime_binary": true
+    }
+  ],
+  "independent_build_script_repeated_same_sha256": true,
+  "negative_control": {
+    "condition": "Absolute output paths in the first script attempt; subsequent one-factor codepair test isolated output pathname with fixed source paths, flags and TMPDIR.",
+    "full_elf_equal": false,
+    "host_text_equal": true,
+    "fatbin_equal": false,
+    "different_sections": [
+      ".dynstr",
+      ".dynsym",
+      ".gnu.hash",
+      ".hip_fatbin",
+      ".rela.dyn",
+      ".rela.plt",
+      ".strtab"
+    ],
+    "codepair_relative_repeats_match_archive": true,
+    "codepair_absolute_output_sha256": "4e829dc353c96f2befd836033311eab91732c568587800d490ece3fbd0c215b8"
+  }
+}

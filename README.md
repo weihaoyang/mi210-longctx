@@ -86,3 +86,11 @@ See [the reproducible benchmark protocol](docs/REPRODUCIBLE_BENCHMARK.md) for de
 For a performance report or patch, include the GPU and ROCm versions, SGLang revision, TP size, input length, cache hits, concurrency, and paired timings. For a kernel change, include the output comparison and the shapes it covers. Keep conversation contents private and share measurements and match counts.
 
 Released under Apache-2.0. SGLang attribution is recorded in the notice. [License](LICENSE) · [Notice](NOTICE)
+
+### Native build reproducibility
+
+The public AWQ streaming and code-pair libraries can also be rebuilt with
+`bash scripts/build_wide.sh`. Both matched the archived runtime binaries by
+SHA-256 in an isolated ROCm 7.2.4 build (no GPU workload).
+[Build receipt](results/native-build-reproduction.json) ·
+[Acceptance protocol](docs/REPRODUCIBLE_BENCHMARK.md)
