@@ -94,3 +94,7 @@ The public AWQ streaming and code-pair libraries can also be rebuilt with
 SHA-256 in an isolated ROCm 7.2.4 build (no GPU workload).
 [Build receipt](results/native-build-reproduction.json) ·
 [Acceptance protocol](docs/REPRODUCIBLE_BENCHMARK.md)
+
+### Independent single-GPU AWQ code-pair check
+
+On one otherwise idle MI210 (ROCm 7.2.4), two independent synthetic runs of the 8×8704 by 8704×5120 projection passed the host packing oracle, exact FP16 baseline/candidate comparison, zero-padding check, and the seven-row analytical reference. Median device time was 44.56→38.80 µs and 44.24→39.20 µs (12.9% and 11.4% lower latency), with packing measured separately. The first analytical check failed on 960 signed-zero bits only; the expected zero-weight columns were corrected to match accumulation from +0, without relaxing bit equality. [Raw samples and failure record](results/awq-codepair-independent-gpu.json). Run with `python -m mi210_longctx.codepair_smoke --build-dir build/wide --iterations 10` after building the native libraries. These are hot synthetic operator timings, not full-model throughput or parity.

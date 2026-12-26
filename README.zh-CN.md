@@ -93,3 +93,7 @@ python -m mi210_longctx.dialogue_speed \
 在独立 ROCm 7.2.4 环境中，两者重新编译后的 SHA-256 均与归档运行库一致。
 本次仅验证构建，不执行 GPU 推理，不代表完整 SGLang 补丁链或长上下文性能已通过验收。
 [构建凭据](results/native-build-reproduction.json) · [验收协议](docs/REPRODUCIBLE_BENCHMARK.md)
+
+### 独立单卡 AWQ code-pair 验证
+
+在一张空闲 MI210（ROCm 7.2.4）上独立启动两次合成测试，8×8704 与 8704×5120 投影通过主机打包参考、FP16 位级对比、零填充及七行解析参考。设备耗时中位数分别为 44.56→38.80 µs 和 44.24→39.20 µs（降低 12.9% 和 11.4%），打包耗时单独统计。首次解析参考有 960 个带符号零的位差，数值差异为零；修正零权重列的预期累加符号，未放宽位级对比。[原始样本和失败记录](results/awq-codepair-independent-gpu.json)。构建原生库后执行 `python -m mi210_longctx.codepair_smoke --build-dir build/wide --iterations 10`。仅为热态合成算子性能，不代表端到端模型吞吐或精度。

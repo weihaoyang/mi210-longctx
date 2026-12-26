@@ -127,6 +127,8 @@ def main():
     check(pack_codes(uniform.data_ptr(), uniform_pair.data_ptr(), stream))
     x, output, _, _ = compare_projection(uniform, uniform_pair, metadata, 7)
     expected = (x.float().sum(dim=1, keepdim=True) * codes * 0.125).to(torch.float16)
+    # A zero-weight column accumulates from +0; the factored expression can create -0.
+    expected[:, codes == 0] = 0
     if not torch.equal(output[:7].view(torch.int16), expected.view(torch.int16)):
         raise AssertionError("Uniform-column projection differs from analytical oracle")
     del uniform, uniform_pair
