@@ -69,3 +69,7 @@ python -m mi210_longctx.dialogue_speed \
 提交性能数据时请带上显卡和 ROCm 版本、SGLang 版本、TP 数、输入长度、缓存命中、并发数和配对耗时。提交算子改动时，请附上覆盖的形状和输出对照。分享测量值和匹配计数，对话正文留在本地。
 
 项目采用 Apache-2.0。SGLang 归属说明见 NOTICE。[许可证](LICENSE) · [NOTICE](NOTICE)
+
+## 可复现 A/A 与 A/B 验收
+
+[公开合成负载与复测协议](docs/REPRODUCIBLE_BENCHMARK.md)：统一输入、模型/运行时标识与调度配置，定位第一处输出差异，分阶段统计性能。CPU 测试仅验证回放工具，不代表新的 GPU 性能实测。

@@ -1,0 +1,135 @@
+# Reproducible inference portfolio: acceptance protocol
+
+The checked-in results are historical measurements, not a fresh run of this
+benchmark client. The strongest current result is the paired short single-stream
+replay (54.73 → 122.86 decode tokens/s, 4/4 matching); the eight-stream
+multi-optimization path is not an exact-output result (5/32 token-ID matches,
+0/32 logprob/top-5 matches; cold TTFT rose). A 255K archived operator replay is
+not an end-to-end 255K throughput measurement. Keep those distinctions.
+
+## 1. Freeze a public synthetic workload
+
+Use the local tokenizer already installed on the serving machine. No private
+dialogue or credentials are needed. Synthetic raw token IDs stress a runtime;
+they do not measure real-world task accuracy. Use a separate public quality
+suite to make quality claims.
+
+```bash
+python -m mi210_longctx.synthetic_workload --model /path/to/tokenizer \
+  --input-tokens 4096 --parallel 8 --output workload.json
+```
+
+Recommended exact-length sweeps: 283, 4096, 32768, 131072, 250000 raw input
+tokens at concurrency 1/2/4/8, subject to available KV capacity. Synthetic
+streams are distinct, deterministic and mechanically generated. For a
+2,016,512-token pool, eight disjoint 250,000-token inputs plus 256 output
+tokens each consume at least 2,002,048 tokens (14,464 headroom); eight
+255,106-token inputs alone exceed the pool. This is arithmetic, not proof of
+admission: block alignment, reserved slots, speculative workspace, prefixes,
+scheduler behavior and other requests can change actual capacity. Measure
+available capacity and admission on an isolated server. Do not use the
+production service to flush caches or run oversized experiments.
+
+## 2. Record the experiment identities
+
+Create two JSON manifests with exactly the same base and different variant.
+Use actual immutable model, tokenizer and engine revisions, and include
+additional base fields for kernel build and all fixed execution parameters.
+The client does not verify remote identities itself: these are declarations
+by the operator, not attestation. Example only (replace the placeholders):
+
+```json
+{
+  "base": {
+    "engine_revision": "PIN_ACTUAL_SGLANG_BASE_AND_PATCHSET",
+    "model_revision": "PIN_ACTUAL_WEIGHT_MANIFEST",
+    "tokenizer_revision": "PIN_ACTUAL_TOKENIZER_MANIFEST",
+    "hardware": "2x MI210 gfx90a",
+    "rocm": "7.2.4",
+    "tp": 2,
+    "kv_dtype": "fp8_e4m3",
+    "context_capacity": 262144,
+    "kernel_build": "PIN_ACTUAL_BINARY_MANIFEST",
+    "sampling": "greedy",
+    "fixed_options": "RECORD_CAPTURE_SHAPES_AND_OTHER_FLAGS"
+  },
+  "variant": {"name": "control", "collective": "RCCL"}
+}
+```
+
+Run control A/A first with identical configs to identify baseline
+non-repeatability; then candidate B/B and A/B. Keep the same input IDs,
+GPU/driver/model/precision, sampling, request order, parallel/admission mode
+and output budget. Change only one independent factor (for example XGMI versus
+RCCL). For cold passes, flush the cache only on a dedicated test server before
+each receipt and require observed cached_tokens == 0 on every stream.
+First measured phase is called cold by the client, but is not cold evidence
+unless those counts verify it; subsequent phases are replays, not guaranteed
+cache hits. Record actual engine/kernel revision in each variant when the
+build itself changes, using an identical base and clearly declaring the diff.
+
+## 3. Verify output and measure performance together
+
+```bash
+python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
+  --model /path/to/tokenizer --archive workload.json --parallel 8 \
+  --max-new-tokens 256 --atomic-admission --trace-output \
+  --manifest control.json > control-receipt.json
+# Switch ONLY the declared experimental factor in the isolated server.
+python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
+  --model /path/to/tokenizer --archive workload.json --parallel 8 \
+  --max-new-tokens 256 --atomic-admission --trace-output \
+  --manifest candidate.json > candidate-receipt.json
+python -m mi210_longctx.replay_compare control-receipt.json candidate-receipt.json --require-exact
+```
+
+The comparator rejects mismatched base manifests, input identities, concurrency,
+admission modes, phase counts and cache counts; normal terminal reasons are
+required. It reports exact token IDs, logprobs and top-5 serialized-output
+digest agreement, and (with opt-in synthetic trace) first differing token
+position separately for each field. Prefix hashes are cumulative, not
+cryptographic anonymity: do not publish traces or raw private dialogue.
+A matching serialization is not proof of bitwise tensor parity, nor a task
+quality metric. An output mismatch cannot become an exact match just because
+throughput is faster. Phase summaries separate TTFT and per-request decode
+and whole-request rate. Do not mix single-stream, per-stream, and aggregate
+throughput; use the existing overlap rate for eight independent streams.
+For speedup comparison also require matching completion lengths and termination.
+Report the full distribution/negative results, not only best runs.
+
+## 4. First divergent token and next optimization
+
+- A/A failure: establish deterministic baseline and capture around the first
+  mismatching field; do not attribute difference to the candidate.
+- B/B failure: isolate candidate nondeterminism before claiming A/B parity.
+- A/A and B/B pass, A/B failure: bisect the candidate change (prefill/KV
+  write, ordered GDN, QK/PV, collective, scheduler/capture), then compare token
+  ID/score trace and appropriate layer tensors at the first divergence.
+  Top-1 versus runner-up margin, acceptance traces and exact buffer
+  comparisons are useful additional evidence if exposed by the runtime.
+- A/B exact: compare end-to-end TTFT, decode throughput, memory and p50/p95
+  latency on the same inputs and the same number of complete requests. Keep
+  modes such as no speculation, control speculation and single-factor
+  candidate separate. Require the candidate to improve the stated workload
+  without hiding regressions. Longer context and concurrency remain separate
+  gates.
+
+The next end-to-end milestones are public synthetic/authorized replay at
+250K, single-stream 100 tokens/s and eight-stream 40 tokens/s/stream,
+with matched outputs under explicitly defined conditions. Neither target is
+currently proven. Keep upstream integration reproducible: freeze the complete
+base SGLang revision and prerequisite patches, build from a clean tree, and
+reproduce the receipt; these remain work items for this repository.
+
+## 5. CPU acceptance
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The tests include a real localhost HTTP SSE fixture, A/B CLI success/failure,
+cumulative/delta frames, premature DONE, aborts, missing batch completion,
+rewritten prefix, changed cache/input/manifest, and synthetic exact length.
+They validate evidence collection, not GPU performance. Build and GPU tests
+need an isolated Linux ROCm environment. Do not claim new measurements from
+the CPU fixture.

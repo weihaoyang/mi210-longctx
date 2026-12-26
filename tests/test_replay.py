@@ -1,0 +1,141 @@
+import copy
+import json
+import unittest
+from unittest.mock import patch
+from mi210_longctx.dialogue_speed import digest, prefix_digests, stream_requests
+from mi210_longctx.replay_compare import compare, first_divergence
+
+
+def event(ids, total, reason=None, **extra):
+    meta = {"prompt_tokens": 2, "cached_tokens": 0, "completion_tokens": total,
+            "finish_reason": reason, "output_token_logprobs": [[-0.5, i, None] for i in ids],
+            "output_top_logprobs": [[[-0.5, i, None]] for i in ids]}
+    payload = {"output_ids": ids, "meta_info": meta, **extra}
+    return b"data: " + json.dumps(payload).encode() + b"\n"
+
+
+class FakeResponse(list):
+    def __enter__(self):
+        return iter(self)
+    def __exit__(self, *args):
+        return False
+
+
+def replay(events, inputs=None, trace=True):
+    if inputs is None:
+        inputs = [[100, 101]]
+    with patch("mi210_longctx.dialogue_speed.urlopen", return_value=FakeResponse(events)), \
+         patch("mi210_longctx.dialogue_speed.perf_counter", side_effect=iter(range(100))):
+        return stream_requests("http://127.0.0.1:30000", inputs, 3, 10,
+                               verify_output=True, trace_output=trace)[0]
+
+
+def receipt(row, variant):
+    return {
+        "manifest": {"base": {"engine_revision": "test-engine", "model_revision": "test-model",
+                              "tokenizer_revision": "test-tokenizer", "hardware": "mock",
+                              "rocm": "mock", "tp": 2, "kv_dtype": "fp8", "context_capacity": 32},
+                     "variant": {"name": variant}},
+        "input_sha256": digest([100, 101]), "max_new_tokens": 3,
+        "cold": row, "replays": [copy.deepcopy(row)],
+    }
+
+
+class ReplayTests(unittest.TestCase):
+    def test_cumulative_and_delta_agree(self):
+        a = replay([event([3], 1), event([3, 4, 5], 3, {"type": "length"}), b"data: [DONE]\n"])[0]
+        b = replay([event([3], 1), event([4, 5], 3, {"type": "length"}), b"data: [DONE]\n"])[0]
+        self.assertEqual(a["output_sha256"], b["output_sha256"])
+        self.assertEqual(a["output_trace_sha256"], b["output_trace_sha256"])
+        self.assertEqual(a["output_sha256"]["token_ids"], digest([3, 4, 5]))
+        result = compare(receipt(a, "control"), receipt(b, "candidate"))
+        self.assertTrue(result["all_exact"])
+        self.assertEqual(result["exact_pairs"], 2)
+
+    def test_first_differing_id_even_with_equal_length(self):
+        a = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        b = replay([event([3], 1), event([6, 5], 3, {"type": "length"})])[0]
+        result = compare(receipt(a, "control"), receipt(b, "candidate"))
+        self.assertFalse(result["all_exact"])
+        self.assertEqual(result["results"][0]["first_divergence_1_based"]["token_ids"], 2)
+        self.assertEqual(result["matched_pairs_by_field"]["token_ids"], 0)
+
+    def test_logprob_only_difference(self):
+        a = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        b = copy.deepcopy(a)
+        changed = [[-0.5, 3, None], [-0.7, 4, None], [-0.5, 5, None]]
+        b["output_sha256"]["logprobs"] = digest(changed)
+        b["output_trace_sha256"]["logprobs"] = prefix_digests(changed)
+        result = compare(receipt(a, "a"), receipt(b, "b"))
+        self.assertTrue(result["results"][0]["matched_fields"]["token_ids"])
+        self.assertEqual(result["results"][0]["first_divergence_1_based"]["logprobs"], 2)
+        self.assertFalse(result["all_exact"])
+
+    def test_done_is_not_success(self):
+        with self.assertRaisesRegex(ValueError, "successful terminal"):
+            replay([event([3], 1), event([4, 5], 3), b"data: [DONE]\n"])
+
+    def test_aborted_stream_is_not_success(self):
+        with self.assertRaisesRegex(ValueError, "successful terminal"):
+            replay([event([3], 1), event([4, 5], 3, {"type": "abort"})])
+
+    def test_one_batch_done_cannot_mask_missing_slot_finish(self):
+        with self.assertRaisesRegex(ValueError, "successful terminal"):
+            replay([event([3], 1, index=0), event([7], 1, index=1),
+                    event([4, 5], 3, {"type": "length"}, index=0),
+                    event([8, 9], 3, index=1), b"data: [DONE]\n"],
+                   inputs=[[100, 101], [102, 103]])
+
+    def test_rewritten_prefix_rejected(self):
+        with self.assertRaisesRegex(ValueError, "changed previously"):
+            replay([event([3], 1), event([9, 4, 5], 3, {"type": "length"})])
+
+    def test_reject_output_count_above_limit(self):
+        with self.assertRaisesRegex(ValueError, "Invalid cumulative"):
+            replay([event([3], 1), event([4, 5, 6], 4, {"type": "length"})])
+
+    def test_no_trace_by_default(self):
+        a = replay([event([3], 1), event([4, 5], 3, {"type": "length"})], trace=False)[0]
+        self.assertIn("output_sha256", a)
+        self.assertNotIn("output_trace_sha256", a)
+
+    def test_manifest_workload_and_cache_must_match(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a = receipt(row, "a")
+        for key in ("model_revision", "rocm", "context_capacity"):
+            with self.subTest(key=key):
+                b = copy.deepcopy(a)
+                b["manifest"]["base"][key] = "different"
+                with self.assertRaisesRegex(ValueError, "Base manifests"):
+                    compare(a, b)
+        b = copy.deepcopy(a)
+        b["input_sha256"] = digest([101, 100])
+        with self.assertRaisesRegex(ValueError, "Unpaired workload"):
+            compare(a, b)
+        b = copy.deepcopy(a)
+        b["cold"]["cached_tokens"] = 1
+        with self.assertRaisesRegex(ValueError, "Unpaired cached_tokens"):
+            compare(a, b)
+
+    def test_missing_and_invalid_digest_not_exact(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a = receipt(row, "a")
+        a["cold"]["output_sha256"]["token_ids"] = None
+        with self.assertRaisesRegex(ValueError, "Invalid output digests"):
+            compare(a, a)
+
+    def test_missing_extra_phase_rejected(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a = receipt(row, "a")
+        b = copy.deepcopy(a)
+        b["replays"] = []
+        with self.assertRaises(ValueError):
+            compare(a, b)
+
+    def test_divergence_at_early_stop(self):
+        self.assertIsNone(first_divergence(["x"], ["x"]))
+        self.assertEqual(first_divergence(["x", "y"], ["x"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -64,6 +64,10 @@ For eight near-full-window streams, supply exactly eight distinct approved reque
 
 The report separates time to first token (TTFT), decode rate after the first token-bearing SSE frame, and whole-request rate. The overlap rate counts each request's tokens only within the interval where all eight streams are decoding. Check `cached_tokens` to distinguish a cold request from a replay with prefix hits. For a cold A/B, clear the cache before each measured cold run. `--verify-output` hashes token IDs, logprobs, and top-5 outputs for comparison across runs. [Replay client](mi210_longctx/dialogue_speed.py)
 
+## Reproducible A/A and A/B protocol
+
+See [the reproducible benchmark protocol](docs/REPRODUCIBLE_BENCHMARK.md) for deterministic public synthetic inputs, declared execution manifests, first-divergence diagnostics and an exact-output CLI gate. The CPU tests validate the replay tooling; the historical GPU results above remain unchanged.
+
 ## Contributing
 
 For a performance report or patch, include the GPU and ROCm versions, SGLang revision, TP size, input length, cache hits, concurrency, and paired timings. For a kernel change, include the output comparison and the shapes it covers. Keep conversation contents private and share measurements and match counts.
