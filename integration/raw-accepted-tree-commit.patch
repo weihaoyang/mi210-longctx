@@ -1,0 +1,173 @@
+--- /dev/null
++++ b/sglang/kernels/ops/kvcache/gfx90a_commit_tree_raw.py
+@@ -0,0 +1,104 @@
++"""Commit an accepted singleton tree with native NHD FP8 K and V."""
++import torch
++import triton
++import triton.language as tl
++
++from sglang.kernels.ops.kvcache.gfx90a_single_folded_value import _fold
++
++
++@triton.jit
++def _accepted_source_row(ACCEPT, row, ACCEPT_WIDTH: tl.constexpr, VERIFY_ROWS: tl.constexpr):
++    token = tl.load(ACCEPT+row,row<ACCEPT_WIDTH,0)
++    return tl.where(row<ACCEPT_WIDTH,tl.maximum(token,0),row)
++
++
++@triton.jit
++def commit_tree(
++    K_PTRS,V_PTRS,V_HALF, REQUEST, SEQ, TABLE, SOURCE, ACCEPT, LENGTH,
++    PREDICT,HIDDEN, PREDICT_OUT,HIDDEN_OUT,
++    LAYERS:tl.constexpr, CAP:tl.constexpr, TABLE_WIDTH:tl.constexpr,
++    TABLE_STRIDE:tl.constexpr, VERIFY_ROWS:tl.constexpr, ACCEPT_WIDTH:tl.constexpr,
++    ACCEPT_PAD:tl.constexpr, VERIFY_PAD:tl.constexpr, HIDDEN_WIDTH:tl.constexpr, COPY_TILE:tl.constexpr,
++    FOLDED_LAYER:tl.constexpr,
++):
++    block = tl.program_id(0)
++    if block<LAYERS:
++        row = tl.arange(0,ACCEPT_PAD)
++        req = tl.load(REQUEST).to(tl.int64)
++        begin = tl.load(SEQ).to(tl.int64)
++        accepted = tl.load(LENGTH)
++        node = tl.load(ACCEPT+row,row<ACCEPT_WIDTH,-1)
++        valid_node = (node>=0)&(node<VERIFY_ROWS)
++        src = tl.load(SOURCE+node,valid_node,0).to(tl.int32)
++        live_position = (row<ACCEPT_WIDTH)&(row<accepted)&(begin+row<TABLE_WIDTH)
++        dst = tl.load(TABLE+req*TABLE_STRIDE+begin+row,live_position,0).to(tl.int32)
++        live = valid_node & live_position & (dst>0)&(dst<CAP)&(src>=0)&(src<CAP)&(src!=dst)
++
++        kp = tl.load(K_PTRS+block).to(tl.pointer_type(tl.uint32))
++        vp = tl.load(V_PTRS+block).to(tl.pointer_type(tl.uint8))
++        words = tl.arange(0,128)
++        bytes_ = tl.arange(0,512)
++        keys = tl.load(kp+src[:,None]*128+words[None,:],live[:,None],0)
++        vals = tl.load(vp+src[:,None]*512+bytes_[None,:],live[:,None],0)
++        # The accepted source and destination rows can overlap.
++        tl.debug_barrier()
++        tl.store(kp+dst[:,None]*128+words[None,:],keys,live[:,None])
++        tl.store(vp+dst[:,None]*512+bytes_[None,:],vals,live[:,None])
++        if FOLDED_LAYER >= 0:
++            if block == FOLDED_LAYER:
++                tl.store(V_HALF+dst[:,None]*512+bytes_[None,:],_fold(vals),live[:,None])
++    elif block==LAYERS:
++        pred_row = tl.arange(0,VERIFY_PAD)
++        pred_node = _accepted_source_row(ACCEPT,pred_row,ACCEPT_WIDTH,VERIFY_ROWS)
++        pred = tl.load(PREDICT+pred_node,(pred_row<VERIFY_ROWS)&(pred_node<VERIFY_ROWS),0)
++        tl.store(PREDICT_OUT+pred_row,pred,pred_row<VERIFY_ROWS)
++    elif HIDDEN_WIDTH:
++        pos = (block-LAYERS-1)*COPY_TILE+tl.arange(0,COPY_TILE)
++        hidden_row = pos//HIDDEN_WIDTH
++        hidden_node = _accepted_source_row(ACCEPT,hidden_row,ACCEPT_WIDTH,VERIFY_ROWS)
++        hidden = tl.load(HIDDEN+hidden_node*HIDDEN_WIDTH+pos%HIDDEN_WIDTH,
++                         (hidden_row<VERIFY_ROWS)&(hidden_node<VERIFY_ROWS),0)
++        tl.store(HIDDEN_OUT+pos,hidden,hidden_row<VERIFY_ROWS)
++
++
++def launch(pool, requests, table, seq, source, accept, lengths, predict, hidden, view,
++           *, copy_tile=512, warps=4):
++    rows = predict.numel()
++    width = accept.shape[1]
++    hidden_dim = 0 if hidden is None else hidden.shape[1]
++    out = torch.empty_like(predict)
++    out_hidden = None if hidden is None else torch.empty_like(hidden)
++    commit_tree[(pool.layer_num+1+triton.cdiv(rows*hidden_dim,copy_tile),)](
++        pool.k_data_ptrs,pool.v_data_ptrs,pool.v_data_ptrs if view is None else view.half,
++        requests,seq,table,source,accept,lengths,predict,predict if hidden is None else hidden,
++        out,out if out_hidden is None else out_hidden,
++        pool.layer_num,pool.size+1,table.shape[1],table.stride(0),rows,width,
++        triton.next_power_of_2(width),triton.next_power_of_2(rows),hidden_dim,copy_tile,
++        -1 if view is None else view.index,num_warps=warps,
++    )
++    return out, out_hidden
++
++
++def can_commit(pool, requests, table, seq, source, accept, lengths, predict, hidden, rows):
++    if (
++        rows not in (6, 7)
++        or not predict.is_cuda
++        or predict.dtype not in (torch.int32,torch.int64)
++        or predict.shape!=(rows,)
++        or pool.layer_num!=16 or pool.page_size!=1 or not 0<pool.size<=2097408
++        or requests.shape!=(1,) or seq.shape!=(1,) or lengths.shape!=(1,)
++        or source.shape!=(rows,) or accept.ndim!=2 or accept.shape[0]!=1
++        or not 0<accept.shape[1]<=rows
++        or table.ndim!=2 or table.stride(1)!=1
++    ):
++        return False
++    geometry=(requests,seq,source,accept,lengths,predict)
++    if not all(t.device==predict.device and t.dtype in (torch.int32,torch.int64)
++               and t.is_contiguous() for t in geometry):
++        return False
++    if table.device!=predict.device or table.dtype not in (torch.int32,torch.int64):
++        return False
++    return hidden is None or (
++        hidden.device==predict.device and hidden.dtype == torch.float16
++        and hidden.shape==(rows,5120) and hidden.is_contiguous()
++    )
+--- a/sglang/srt/speculative/eagle_worker_common.py
++++ b/sglang/srt/speculative/eagle_worker_common.py
+@@ -1,5 +1,7 @@
+ from __future__ import annotations
+ 
++import logging
++import os
+ from typing import TYPE_CHECKING, Any, Optional
+ 
+ import torch
+@@ -8,6 +10,7 @@
+     assign_draft_cache_locs_contiguous,
+ )
+ from sglang.kernels.ops.speculative.eagle import fill_bonus_tokens_func
++from sglang.srt.environ import envs
+ from sglang.srt.layers.logprob_processor import compute_spec_logprobs
+ from sglang.srt.managers.utils import GenerationBatchResult
+ from sglang.srt.model_executor.forward_batch_info import (
+@@ -38,6 +41,8 @@
+ )
+ from sglang.srt.utils.common import is_npu
+ 
++logger = logging.getLogger(__name__)
++_use_raw_commit = os.getenv("MI210_GFX90A_RAW_TREE_COMMIT") == "1"
+ _is_cpu = is_cpu()
+ _is_npu = is_npu()
+ 
+@@ -419,6 +424,38 @@
+     downstream chain-layout code (draft-extend select_index, committed-KV reads)
+     assumes. Returns compacted predict; mutates logits_output.hidden_states
+     (moved only when present)."""
++    if _use_raw_commit and bs == 1 and not envs.SGLANG_ENABLE_ASYNC_ASSERT.get():
++        from sglang.kernels.ops.kvcache import gfx90a_commit_tree_raw, gfx90a_operand_k
++        from sglang.srt.mem_cache.memory_pool import HybridLinearKVPool, MHATokenToKVPool
++
++        cache = token_to_kv_pool_allocator.get_kvcache()
++        if type(cache) is HybridLinearKVPool and not cache.use_mla:
++            pool = cache.full_kv_pool
++            if (
++                type(pool) is MHATokenToKVPool
++                and pool.kv_cache_layout == "nhd"
++                and pool.dtype == torch.float8_e4m3fn
++                and pool.store_dtype == torch.uint8
++                and pool._mi210_folded_value_view is not None
++                and getattr(pool, "layer_transfer_counter", None) is None
++                and not gfx90a_operand_k.active(pool.k_buffer[0])
++            ):
++                requests, table = batch.req_pool_indices, batch.req_to_token_pool.req_to_token
++                seq, slots = batch.seq_lens, batch.out_cache_loc
++                hidden = logits_output.hidden_states
++                if gfx90a_commit_tree_raw.can_commit(
++                    pool, requests, table, seq, slots, accept_index,
++                    accept_lens, predict, hidden, num_draft_tokens,
++                ):
++                    predict, logits_output.hidden_states = gfx90a_commit_tree_raw.launch(
++                        pool, requests, table, seq, slots, accept_index, accept_lens,
++                        predict, hidden, pool._mi210_folded_value_view,
++                    )
++                    if not getattr(pool, "_logged_raw_tree_commit", False):
++                        logger.info("gfx90a raw accepted tree commit dispatched")
++                        pool._logged_raw_tree_commit = True
++                    return predict
++
+     move_accept_tokens_to_target_kvcache(
+         batch, accept_index, accept_lens - 1, token_to_kv_pool_allocator
+     )

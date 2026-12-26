@@ -1,0 +1,390 @@
+{
+  "hardware": "Two AMD Instinct MI210",
+  "scope": "Four archived attention operations with shared metadata per HIP graph. Four K reads use the same registered view. No generation requests.",
+  "archive_prefix_tokens": 255106,
+  "compact_rows": 255681,
+  "comparisons": 280,
+  "wrapped_paths": [
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.2869391441345215,
+      "candidate_ms": 5.350419998168945
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.260609149932861,
+      "candidate_ms": 5.307019472122192
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.257408857345581,
+      "candidate_ms": 5.301529169082642
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8502447307109833,
+      "candidate_ms": 0.8611848652362823
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.287169456481934,
+      "candidate_ms": 5.3461503982543945
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.331089973449707,
+      "candidate_ms": 5.401020526885986
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.322459936141968,
+      "candidate_ms": 5.358530044555664
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.315439939498901,
+      "candidate_ms": 5.3550498485565186
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8468647599220276,
+      "candidate_ms": 0.8656548857688904
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.332489967346191,
+      "candidate_ms": 5.405880451202393
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.296351909637451,
+      "candidate_ms": 5.345302104949951
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.269062042236328,
+      "candidate_ms": 5.305371999740601
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.269912004470825,
+      "candidate_ms": 5.302222013473511
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8453719317913055,
+      "candidate_ms": 0.8523218631744385
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.297021865844727,
+      "candidate_ms": 5.3429319858551025
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.333791971206665,
+      "candidate_ms": 5.386522054672241
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.313781976699829,
+      "candidate_ms": 5.356182098388672
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.311722040176392,
+      "candidate_ms": 5.352952003479004
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8616319894790649,
+      "candidate_ms": 0.8624820113182068
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.33403205871582,
+      "candidate_ms": 5.388412237167358
+    }
+  ],
+  "shared_fp32_product": [
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.297526836395264,
+      "candidate_ms": 5.426847457885742
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.26889705657959,
+      "candidate_ms": 5.396017789840698
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.271717309951782,
+      "candidate_ms": 5.3905580043792725
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8516943752765656,
+      "candidate_ms": 0.861334502696991
+    },
+    {
+      "rank": 0,
+      "nodes": 6,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.298527956008911,
+      "candidate_ms": 5.428028583526611
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.340478897094727,
+      "candidate_ms": 5.470329523086548
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.323078870773315,
+      "candidate_ms": 5.4529993534088135
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.318818807601929,
+      "candidate_ms": 5.447559833526611
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8664148151874542,
+      "candidate_ms": 0.8744247555732727
+    },
+    {
+      "rank": 0,
+      "nodes": 7,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.341169118881226,
+      "candidate_ms": 5.474249839782715
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.306607723236084,
+      "candidate_ms": 5.433318138122559
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.2740983963012695,
+      "candidate_ms": 5.393278360366821
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.277629137039185,
+      "candidate_ms": 5.389589071273804
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8578814268112183,
+      "candidate_ms": 0.8547614514827728
+    },
+    {
+      "rank": 1,
+      "nodes": 6,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.307618856430054,
+      "candidate_ms": 5.433728933334351
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "archive",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.334299087524414,
+      "candidate_ms": 5.491479396820068
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "fragmented",
+      "packed_blocks": 1984,
+      "total_direct_roots": 1985,
+      "reference_ms": 5.321539640426636,
+      "candidate_ms": 5.463240146636963
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "beyond-covered",
+      "packed_blocks": 1990,
+      "total_direct_roots": 1991,
+      "reference_ms": 5.316550016403198,
+      "candidate_ms": 5.455800294876099
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "short",
+      "packed_blocks": 0,
+      "total_direct_roots": 256,
+      "reference_ms": 0.8610216379165649,
+      "candidate_ms": 0.8734516799449921
+    },
+    {
+      "rank": 1,
+      "nodes": 7,
+      "scenario": "refresh",
+      "packed_blocks": 1992,
+      "total_direct_roots": 1993,
+      "reference_ms": 5.332819938659668,
+      "candidate_ms": 5.490030527114868
+    }
+  ],
+  "failed_build": "Conflicting branch-local types in Gluon were resolved before the completed shared-product replay.",
+  "selected": "Retain the raw FP8 K path.",
+  "eight_slot_folded_v_guard": {
+    "tested": {
+      "original": {
+        "2096384": true,
+        "2097408": false,
+        "2097409": false
+      },
+      "candidate": {
+        "2096384": true,
+        "2097408": true,
+        "2097409": false
+      }
+    },
+    "added_pool_tokens": 1024,
+    "added_folded_v_bytes_per_rank": 1048576,
+    "production_changed": false
+  }
+}

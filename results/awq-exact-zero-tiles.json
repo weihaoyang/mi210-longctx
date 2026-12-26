@@ -1,0 +1,241 @@
+{
+  "checkpoint_awq_projections": 400,
+  "quantization_group_size": 128,
+  "inspected_groups_per_projection": 4,
+  "sample_location": "four contiguous middle input groups; all packed output columns",
+  "zero_tile_counts": {
+    "16x16": {
+      "zero": 0,
+      "total": 7798784
+    },
+    "32x16": {
+      "zero": 0,
+      "total": 3899392
+    },
+    "128x16": {
+      "zero": 0,
+      "total": 974848
+    }
+  },
+  "inspected_awq_code_count": 1996488704,
+  "zero_packed_words": 215,
+  "codes_sampled_for_entropy": 4833280,
+  "centered_code_entropy_bits_range": [
+    3.1461291686088986,
+    3.677411287236056
+  ],
+  "scope": "Exact code comparisons on inspected tiles. The entropy estimate models individual sampled codes and excludes codec overhead.",
+  "full_scan_exit": 124,
+  "by_projection": {
+    "linear_attn.in_proj_qkv": {
+      "projections": 48,
+      "packed_words": 31457280,
+      "zero_packed_words": 37,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 983040
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 491520
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 122880
+        }
+      },
+      "sampled_codes": 608256,
+      "centered_code_entropy_bits": 3.555026231979607
+    },
+    "linear_attn.in_proj_z": {
+      "projections": 48,
+      "packed_words": 18874368,
+      "zero_packed_words": 7,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 589824
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 294912
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 73728
+        }
+      },
+      "sampled_codes": 368640,
+      "centered_code_entropy_bits": 3.552289076697106
+    },
+    "linear_attn.out_proj": {
+      "projections": 48,
+      "packed_words": 15728640,
+      "zero_packed_words": 6,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 491520
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 245760
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 61440
+        }
+      },
+      "sampled_codes": 307200,
+      "centered_code_entropy_bits": 3.677411287236056
+    },
+    "mlp.down_proj": {
+      "projections": 64,
+      "packed_words": 20971520,
+      "zero_packed_words": 7,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 655360
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 327680
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 81920
+        }
+      },
+      "sampled_codes": 409600,
+      "centered_code_entropy_bits": 3.596763486629253
+    },
+    "mlp.gate_proj": {
+      "projections": 64,
+      "packed_words": 71303168,
+      "zero_packed_words": 16,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 2228224
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 1114112
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 278528
+        }
+      },
+      "sampled_codes": 1376256,
+      "centered_code_entropy_bits": 3.5958774003239142
+    },
+    "mlp.up_proj": {
+      "projections": 64,
+      "packed_words": 71303168,
+      "zero_packed_words": 11,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 2228224
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 1114112
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 278528
+        }
+      },
+      "sampled_codes": 1376256,
+      "centered_code_entropy_bits": 3.6268937533106897
+    },
+    "self_attn.k_proj": {
+      "projections": 16,
+      "packed_words": 1048576,
+      "zero_packed_words": 64,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 32768
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 16384
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 4096
+        }
+      },
+      "sampled_codes": 20480,
+      "centered_code_entropy_bits": 3.1461291686088986
+    },
+    "self_attn.o_proj": {
+      "projections": 16,
+      "packed_words": 5242880,
+      "zero_packed_words": 7,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 163840
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 81920
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 20480
+        }
+      },
+      "sampled_codes": 102400,
+      "centered_code_entropy_bits": 3.670122873878559
+    },
+    "self_attn.q_proj": {
+      "projections": 16,
+      "packed_words": 12582912,
+      "zero_packed_words": 23,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 393216
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 196608
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 49152
+        }
+      },
+      "sampled_codes": 243712,
+      "centered_code_entropy_bits": 3.43170468562403
+    },
+    "self_attn.v_proj": {
+      "projections": 16,
+      "packed_words": 1048576,
+      "zero_packed_words": 37,
+      "tiles": {
+        "16x16": {
+          "zero": 0,
+          "total": 32768
+        },
+        "32x16": {
+          "zero": 0,
+          "total": 16384
+        },
+        "128x16": {
+          "zero": 0,
+          "total": 4096
+        }
+      },
+      "sampled_codes": 20480,
+      "centered_code_entropy_bits": 3.4352259231940327
+    }
+  }
+}

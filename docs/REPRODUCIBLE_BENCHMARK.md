@@ -63,8 +63,8 @@ GPU/driver/model/precision, sampling, request order, parallel/admission mode
 and output budget. Change only one independent factor (for example XGMI versus
 RCCL). For cold passes, flush the cache only on a dedicated test server before
 each receipt and require observed cached_tokens == 0 on every stream.
-First measured phase is called cold by the client, but is not cold evidence
-unless those counts verify it; subsequent phases are replays, not guaranteed
+The first measured phase is called cold by the client; use
+`--require-cold-first` to reject nonzero or missing cache counts. subsequent phases are replays, not guaranteed
 cache hits. Record actual engine/kernel revision in each variant when the
 build itself changes, using an identical base and clearly declaring the diff.
 
@@ -73,12 +73,12 @@ build itself changes, using an identical base and clearly declaring the diff.
 ```bash
 python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
   --model /path/to/tokenizer --archive workload.json --parallel 8 \
-  --max-new-tokens 256 --atomic-admission --trace-output \
+  --max-new-tokens 256 --atomic-admission --require-cold-first --trace-output \
   --manifest control.json > control-receipt.json
 # Switch ONLY the declared experimental factor in the isolated server.
 python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
   --model /path/to/tokenizer --archive workload.json --parallel 8 \
-  --max-new-tokens 256 --atomic-admission --trace-output \
+  --max-new-tokens 256 --atomic-admission --require-cold-first --trace-output \
   --manifest candidate.json > candidate-receipt.json
 python -m mi210_longctx.replay_compare control-receipt.json candidate-receipt.json --require-exact
 ```

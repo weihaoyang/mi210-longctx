@@ -15,6 +15,10 @@ def finish_type(reason):
     return reason.get("type") if isinstance(reason, dict) else reason
 
 
+def completed_normally(reason):
+    return finish_type(reason) in ("length", "stop")
+
+
 def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False, trace_output=False):
     if trace_output and not verify_output:
         raise ValueError("Output tracing requires verification")
@@ -80,8 +84,8 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False, tr
     for ids, completion, token_frames, values in zip(inputs, completions, frames, fields, strict=True):
         if completion is None or completion.get("prompt_tokens") != len(ids):
             raise ValueError("Missing completion or the server reported a different input length")
-        if finish_type(completion.get("finish_reason")) not in ("stop", "length"):
-            raise ValueError("The stream did not report a successful terminal reason")
+        if not completed_normally(completion.get("finish_reason")):
+            raise ValueError("The request has not completed normally (no successful terminal reason)")
         if len(token_frames) < 2 or token_frames[-1][0] <= token_frames[0][0]:
             raise ValueError("Need more than one token-bearing frame to measure decode speed")
         first, first_count = token_frames[0]
@@ -133,7 +137,7 @@ def stream(base_url, input_ids, limit, timeout, *, verify_output=False, trace_ou
     return reports[0]
 
 
-def token_inputs(model, records, min_input_tokens):
+def token_inputs(model, records, min_input_tokens, max_input_tokens=None):
     tokenizer = None
     if any(record.get("input_ids") is None for record in records):
         from transformers import AutoTokenizer
@@ -150,6 +154,8 @@ def token_inputs(model, records, min_input_tokens):
             raise ValueError("Archive must provide a conversation or valid token IDs")
         if len(ids) < min_input_tokens:
             raise ValueError(f"Archive input has {len(ids)} tokens, below the requested {min_input_tokens}")
+        if max_input_tokens is not None and len(ids) > max_input_tokens:
+            raise ValueError(f"Archive input has {len(ids)} tokens, above the requested {max_input_tokens}")
         inputs.append(ids)
     return inputs
 
@@ -158,12 +164,22 @@ def input_digest(ids):
     return sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest()
 
 
-def measure(base_url, model, archive, limit, repeats, timeout, *, verify_output=False, trace_output=False, min_input_tokens=1):
+def require_uncached(reports):
+    for index, report in enumerate(reports, 1):
+        cached = report.get("cached_tokens")
+        if type(cached) is not int or cached != 0:
+            raise ValueError(f"Request {index} did not report a fully cold first pass (cached_tokens={cached!r})")
+
+
+def measure(base_url, model, archive, limit, repeats, timeout, *,
+            verify_output=False, trace_output=False, min_input_tokens=1, max_input_tokens=None, require_cold_first=False):
     record = json.loads(Path(archive).read_text(encoding="utf-8-sig"))
-    ids, = token_inputs(model, [record], min_input_tokens)
+    ids, = token_inputs(model, [record], min_input_tokens, max_input_tokens)
     rows = []
     for index in range(repeats + 1):
         row = stream(base_url, ids, limit, timeout, verify_output=verify_output, trace_output=trace_output)
+        if index == 0 and require_cold_first:
+            require_uncached([row])
         rows.append(dict(repetition=index, **row))
     return {
         "input_sha256": input_digest(ids),
@@ -175,22 +191,28 @@ def measure(base_url, model, archive, limit, repeats, timeout, *, verify_output=
     }
 
 
-def overlap_rates(frames_by_request):
+def overlap_token_counts(frames_by_request):
     start = max(frames[0][0] for frames in frames_by_request)
     end = min(frames[-1][0] for frames in frames_by_request)
     if end <= start:
         return 0, []
     seconds = end - start
-    rates = []
+    tokens = []
     for frames in frames_by_request:
         initial = max((count for timestamp, count in frames if timestamp <= start), default=0)
         final = max((count for timestamp, count in frames if timestamp <= end), default=0)
-        rates.append((final - initial) / seconds)
-    return seconds, rates
+        tokens.append(final - initial)
+    return seconds, tokens
+
+
+def overlap_rates(frames_by_request):
+    seconds, tokens = overlap_token_counts(frames_by_request)
+    return seconds, [count / seconds for count in tokens] if seconds else []
 
 
 def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *,
-                  verify_output=False, trace_output=False, min_input_tokens=1, atomic_admission=False):
+                  verify_output=False, trace_output=False, min_input_tokens=1, max_input_tokens=None,
+                  require_cold_first=False, atomic_admission=False):
     source = Path(archive).read_text(encoding="utf-8-sig")
     try:
         records = json.loads(source)
@@ -200,7 +222,7 @@ def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *
         records = records.get("requests")
     if not isinstance(records, list) or len(records) != parallel:
         raise ValueError("Supply exactly one archive record per concurrent request")
-    inputs = token_inputs(model, records, min_input_tokens)
+    inputs = token_inputs(model, records, min_input_tokens, max_input_tokens)
     digests = [input_digest(ids) for ids in inputs]
     if len(set(digests)) != parallel:
         raise ValueError("Each concurrent request must have distinct input token IDs")
@@ -220,12 +242,15 @@ def measure_batch(base_url, model, archive, parallel, limit, repeats, timeout, *
                 reports, frames = stream_requests(base_url, inputs, limit, timeout, verify_output=verify_output, trace_output=trace_output)
             else:
                 reports, frames = zip(*workers.map(run, inputs), strict=True)
-            seconds, rates = overlap_rates(frames)
+            if index == 0 and require_cold_first:
+                require_uncached(reports)
+            seconds, tokens = overlap_token_counts(frames)
             phases.append({
                 "repetition": index,
                 "requests": list(reports),
                 "overlap_seconds": seconds,
-                "overlap_decode_tokens_per_second": rates,
+                "overlap_tokens": tokens,
+                "overlap_decode_tokens_per_second": [count / seconds for count in tokens] if seconds else [],
             })
     return {
         "parallel": parallel,
@@ -247,6 +272,9 @@ def main():
     parser.add_argument("--atomic-admission", action="store_true",
                         help="Submit distinct inputs as one pretokenized SGLang batch")
     parser.add_argument("--min-input-tokens", type=int, default=1)
+    parser.add_argument("--max-input-tokens", type=int, help="Reject archives above this length before sending")
+    parser.add_argument("--require-cold-first", action="store_true",
+                        help="Require every first-pass response to report zero cached prompt tokens")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--timeout", type=float, default=900)
     parser.add_argument("--verify-output", action="store_true", help="Hash token IDs, logprobs and top-5")
@@ -258,12 +286,19 @@ def main():
         parser.error("Token limits, parallel requests, repeats, and timeout must be positive")
     if args.atomic_admission and args.parallel < 2:
         parser.error("--atomic-admission requires at least two concurrent requests")
+    if args.max_input_tokens is not None and args.max_input_tokens < args.min_input_tokens:
+        parser.error("--max-input-tokens must be at least --min-input-tokens")
     manifest = None
     if args.manifest:
         from .replay_compare import validate_manifest
         manifest = validate_manifest(json.loads(args.manifest.read_text(encoding="utf-8-sig")))
-    options = {"verify_output": args.verify_output or args.trace_output,
-               "trace_output": args.trace_output, "min_input_tokens": args.min_input_tokens}
+    options = {
+        "verify_output": args.verify_output or args.trace_output,
+        "trace_output": args.trace_output,
+        "min_input_tokens": args.min_input_tokens,
+        "max_input_tokens": args.max_input_tokens,
+        "require_cold_first": args.require_cold_first,
+    }
     destination = (args.base_url, args.model, args.archive)
     settings = (args.max_new_tokens, args.repeats, args.timeout)
     if args.parallel == 1:

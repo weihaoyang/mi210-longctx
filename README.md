@@ -1,14 +1,37 @@
-# MI210 Long Context Kernels
+<p align="center">
+  <img src="assets/mi210-banner.webp" alt="Illustration of two compute dies connected by copper and blue traces" width="100%">
+</p>
 
-[简体中文](README.zh-CN.md) · [SGLang integration](integration/README.md) · [Benchmark data](results/) · [Apache-2.0](LICENSE)
+<h1 align="center">MI210 Long Context Kernels</h1>
+<p align="center">HIP and Triton kernels for long-context speculative decoding in SGLang on AMD Instinct MI210.</p>
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#benchmarks">Benchmarks</a> · <a href="integration/README.md">SGLang patches</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
-HIP and Triton kernels for long-context speculative decoding on AMD Instinct MI210. The project targets the work SGLang does to verify several candidate tokens at once on `gfx90a`, from AWQ projections and FP8 KV access to recurrent-state updates and two-GPU communication.
+| Single-stream decode | Eight streams, per request | 255K-prefix attention |
+| :---: | :---: | :---: |
+| **122.86 tokens/s** | **24.71–30.57 tokens/s** | **1.07–1.10 ms/layer** |
+| [283-token real prompt](results/real-dialogue-single.json) | [58–70 tokens per prompt](results/real-dialogue-eight.json) | [Archived operator replay](results/single-pv-byte-permute.json) |
 
-**2.24× the single-stream decode rate** on a 283-token real conversation, with identical token IDs, logprobs, and top-5 outputs in four paired runs. On eight independent short requests, the optimized path delivered **24.71–30.57 tokens/s per request** while all eight streams were decoding. [Single-stream data](results/real-dialogue-single.json) · [Eight-stream data](results/real-dialogue-eight.json)
+The serving tests used two MI210s, the original Qwen3.8 27B Huihui AWQ checkpoint, FP8 E4M3 KV, and `TP=2`. The eight-stream deployment supports up to **262,144 context tokens** and passed text and image streaming checks. At around 255K input tokens, the end-to-end decode targets of 100 tokens/s for one stream and 40 tokens/s per stream for eight concurrent requests remain open.
 
-## Benchmark results
+## Quick start
 
-The serving tests paired the original Qwen3.8 27B Huihui AWQ checkpoint with FP8 E4M3 KV on two MI210s using tensor parallelism (`TP=2`). Each row has its own control and workload.
+Run the standalone projection check on one `gfx90a` GPU with Linux, ROCm, and ROCm PyTorch. The check uses fixed inputs and requires no model weights. The paired MI210 experiments used ROCm 7.2.4.
+
+```bash
+git clone https://github.com/weihaoyang/mi210-longctx.git
+cd mi210-longctx
+bash scripts/build.sh
+python -m mi210_longctx.smoke
+```
+
+The test checks exact FP16 output for 6 and 7 rows, one and two accumulation splits, and zero-filled padding. SGLang integration also requires AMD Gluon in Triton. The patches target an experimental SGLang tree with prerequisite changes. See the patch order, flags, and `git apply --check` instructions before assembling a serving build. [Integration guide](integration/README.md)
+
+## Benchmarks
+
+Single-stream cold decode rose from **54.73 to 122.86 tokens/s**. Token IDs, logprobs, and top-5 matched in all four paired runs. Under eight independent requests, higher decode rates came with longer cold waits and output differences. The XGMI-only A/B isolates the communication change. [Single-stream data](results/real-dialogue-single.json) · [Eight-stream data](results/real-dialogue-eight.json) · [XGMI data](results/batch-verify-tp2-real-dialogues.json)
+
+<details>
+<summary>Full A/B table, cold-cache TTFT, and output parity</summary>
 
 | Workload | Control | Candidate | Evidence |
 | --- | ---: | ---: | --- |
@@ -20,35 +43,25 @@ The serving tests paired the original Qwen3.8 27B Huihui AWQ checkpoint with FP8
 - **Eight independent streams.** Cold time to first token increased from 2.99–3.21 s to 17.49–18.87 s. Across 32 before/after pairs, 5 matched token IDs and none matched logprobs or top-5 exactly. Prefill grouping varied between runs. [Eight-stream replay](results/real-dialogue-eight.json)
 - **Communication-only A/B.** With all eight requests admitted as one batch, XGMI matched all 32 across-variant pairs on token IDs, logprobs, and top-5. Cold repeats within each variant still differed in logprobs and top-5 on two of eight streams. The result file includes the slower fourth RCCL round. [RCCL vs. XGMI replay](results/batch-verify-tp2-real-dialogues.json)
 
-The eight-stream production profile has been deployed with a 262,144-token context limit. Text and image streaming passed deployment checks. At roughly 255K input tokens, the public evidence covers archived attention operators. End-to-end decode targets of 100 tokens/s for one stream and 40 tokens/s per stream for eight concurrent requests remain open at that length.
+</details>
 
 ## What changed on gfx90a
 
-| Path | Implementation | Measured result |
-| --- | --- | --- |
-| AWQ projections | HIP kernels for 6–7 verification rows, with striped inputs and FP32 accumulation | Seven-row projection time fell from 14.71 to 9.80 ms, weighted by calls. [Data](results/operators.json) |
-| Long-context attention | Packed FP8 keys, head-banded QK, ordered FP32 PV accumulation, and a folded FP16 value sidecar for a selected layer | At a 255,106-token prefix, the selected single-stream QK, PV, and merge path took about 1.07–1.10 ms per layer in archived operator replay. [Data](results/single-pv-byte-permute.json) |
-| Gated DeltaNet (GDN) | Record FP32 gates and replay accepted BF16 states to shrink speculation scratch buffers | The eight-stream path freed about 1.94 GiB per GPU across 48 layers. [Data](results/compact-gdn-and-pv.json) |
-| TP2 reduction | Captured FP16 XGMI collective for 14, 28, 42, or 56 rows | The 56-row producer, reduction, and consumer ran in 31.76–32.04 µs vs. 50.90–51.06 µs with RCCL. [Data](results/batch-verify-tp2-ar.json) |
+- **AWQ projections.** Striped HIP kernels for 6–7 verification rows. Weighted seven-row projection time fell from 14.71 to 9.80 ms. [Measurements](results/operators.json)
+- **Long-context attention.** Packed FP8 keys, head-banded QK, ordered FP32 PV accumulation, and a folded FP16 value view at a selected layer. [255K-prefix replay](results/single-pv-byte-permute.json)
+- **Gated DeltaNet.** Record FP32 gates and replay accepted BF16 states. The eight-stream path freed 1.94 GiB of scratch per GPU across 48 layers. [Measurements](results/compact-gdn-and-pv.json)
+- **TP2 communication.** Capture FP16 XGMI reduction in the HIP graph. The 56-row producer, reduction, and consumer dropped from about 51 to 32 µs. [Measurements](results/batch-verify-tp2-ar.json)
+
+<details>
+<summary>Graph capture, FP8 prefill, and fusion results</summary>
 
 The integration also regenerates prefix metadata inside the HIP graph so a graph captured at length 1 can replay a 254,979-token prefix with zero mismatched FP16 elements on both ranks. An exact FP8 cache-write path covers up to 4,096 prefill positions when the supported layout is active. [Graph regression](results/graph-capture-reset.json) · [Integration notes](integration/README.md)
 
 The repository keeps the slower experiments alongside the selected paths. Fusing QK and PV preserved exact outputs in 96 cases, yet took 2.34–2.35 ms per layer against 1.07–1.10 ms for the separate path on the same near-full-window fixture. [Fusion replay](results/single-qk-pv-fusion.json)
 
-## Build and run the kernel smoke test
+</details>
 
-Use Linux with a `gfx90a` ROCm toolchain and ROCm PyTorch. The dual-MI210 experiments used ROCm 7.2.4. The smoke test needs one GPU and uses fixed inputs without loading model weights.
-
-```bash
-git clone https://github.com/weihaoyang/mi210-longctx.git
-cd mi210-longctx
-bash scripts/build.sh
-python -m mi210_longctx.smoke
-```
-
-The test checks exact FP16 output for 6 and 7 rows, one and two accumulation splits, and zero-filled padding. SGLang integration also requires AMD Gluon in Triton. The patches target an experimental SGLang tree with prerequisite changes. See the patch order, flags, and `git apply --check` instructions before assembling a serving build. [Integration guide](integration/README.md)
-
-## Measure your own SGLang instance
+## Replay real conversations
 
 Run from the repository root against the native streaming `/generate` route of a local test instance. Use an authorized replay archive containing `messages` or `input_ids`. For `messages`, install `transformers` in the client environment and pass the same local tokenizer used by the server.
 

@@ -1,0 +1,18 @@
+{
+  "artifact": "near-window streaming deployment observer",
+  "checks": [
+    "request and overlap rates",
+    "first token timing",
+    "first frame token exclusion",
+    "terminal frame without new tokens",
+    "staggered shared start",
+    "warm and cold labels",
+    "non-streaming exclusion",
+    "abort cleanup and stale state removal",
+    "bounded frame history",
+    "private content and identifiers excluded"
+  ],
+  "trace_boundary": "SGLang tokenizer-manager handoff",
+  "production_changed": false,
+  "model_requests_sent": 0
+}

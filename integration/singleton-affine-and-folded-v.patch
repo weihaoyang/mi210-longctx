@@ -1,0 +1,117 @@
+--- a/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
++++ b/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
+@@ -407,13 +407,43 @@
+     assert affine.shape==(part.shape[2],3) and affine.is_contiguous()
+     assert lens.shape==splits.shape==(width,)
+     max_splits=part.shape[2]
+-    pv_head_band[(2*triton.cdiv(width*6,16),max_splits,4)](
+-        scores,v,indptr,indices,lens,splits,part,lse,paths,prefix,affine,
+-        indices.numel(),max_splits,width,16,64,4,1,True,True,3,scores.shape[2],width,1,
+-        num_warps=1,num_stages=2,waves_per_eu=1,
++    half = None
++    if os.getenv("MI210_GFX90A_SINGLETON_FOLDED_V") == "1":
++        from sglang.kernels.ops.kvcache.gfx90a_single_folded_value import expanded
++
++        half = expanded(v)
++
++    grid = (2 * triton.cdiv(width * 6, 16), max_splits, 4)
++    if half is not None:
++        from sglang.kernels.ops.attention.gfx90a_pv_folded_half import pv_head_band as pv_half
++
++        pv_half[grid](
++            scores, half, indptr, indices, lens, splits, part, lse, paths, prefix, affine,
++            indices.numel(), max_splits, width, 16, 64, 4, 1, True, False, 3,
++            scores.shape[2], width, 1, VEC=2,
++            num_warps=1, num_stages=2, waves_per_eu=1,
++        )
++        return
++
++    pv_head_band[grid](
++        scores, v, indptr, indices, lens, splits, part, lse, paths, prefix, affine,
++        indices.numel(), max_splits, width, 16, 64, 4, 1, True, True, 3,
++        scores.shape[2], width, 1, num_warps=1, num_stages=2, waves_per_eu=1,
+     )
+ 
+ 
++def _singleton_raw_key_roots(indices, full, lengths, splits, prefix, runs, width, cap, slots):
++    from sglang.kernels.ops.attention.gfx90a_batch_qk_affine import roots_from_pv
++
++    chunks = triton.cdiv(cap, 128)
++    roots = lengths.new_empty(chunks)
++    roots_from_pv[(triton.cdiv(chunks, 128), 1)](
++        runs, lengths, splits, prefix, full, roots, cap, slots, runs.shape[0],
++        width, 128, 128, num_warps=2,
++    )
++    return roots
++
++
+ def verify_head_band_tree(backend, q, out, k, v, prefix, indptr, suffix, mask, scale, k_scale, v_scale):
+     from sglang.kernels.ops.attention.decode_attention import _decode_softmax_reducev_fwd
+     from sglang.kernels.ops.attention.gfx90a_decode_verify_oracle import _build_shared_indices
+@@ -456,9 +486,16 @@
+         scores=torch.empty((2,triton.cdiv(cap,32),48,32),device=q.device,dtype=torch.float32)
+         part=torch.empty((width,12,max_splits,256),device=q.device,dtype=torch.float32)
+         lse=torch.empty((width,12,max_splits),device=q.device,dtype=torch.float32)
+-        shared=indices,full,cumulative,lengths,splits,paths,prefix_len,runs,scores,part,lse
++        roots = None
++        if (os.getenv("MI210_GFX90A_SINGLETON_AFFINE_QK") == "1"
++                and not getattr(backend, "_packed_k_active", False)
++                and k.stride() == (512, 256, 1) and k.shape[0] * 128 < 2**31):
++            roots = _singleton_raw_key_roots(
++                indices, full, lengths, splits, prefix_len, runs, width, cap, k.shape[0],
++            )
++        shared=indices,full,cumulative,lengths,splits,paths,prefix_len,runs,scores,part,lse,roots
+         metadata.gfx90a_wide_tree_verify_metadata=shared
+-    indices,full,cumulative,lengths,splits,paths,prefix_len,runs,scores,part,lse=shared
++    indices,full,cumulative,lengths,splits,paths,prefix_len,runs,scores,part,lse,roots=shared
+     cap=indices.numel()
+     score_rows=scores.shape[2]
+     grid = (2 * triton.cdiv(width * 6, 16), triton.cdiv(cap, 128))
+@@ -476,7 +513,7 @@
+     else:
+         qk_head_band[grid](
+             q, k, full, indices, scores, scale*k_scale, cap, False, 4, 0, 1, width, True,
+-            16, score_rows, 2, 2, 0, num_warps=2, num_stages=1,
++            16, score_rows, 2, 2, 0, ROOTS=roots, num_warps=2, num_stages=1,
+         )
+     launch_head_bands(scores,v,full,indices,lengths,splits,part,lse,paths,prefix_len,runs)
+     _decode_softmax_reducev_fwd(part,lse,q,out,v_scale,v,cumulative,splits,max_splits)
+--- a/sglang/kernels/ops/attention/gfx90a_qk_head_bands.py
++++ b/sglang/kernels/ops/attention/gfx90a_qk_head_bands.py
+@@ -50,6 +50,7 @@
+     TILES_PER_WORKGROUP: gl.constexpr, first_workgroup,
+     BAND: gl.constexpr, TOTAL: gl.constexpr, USE_FP8_TABLE: gl.constexpr,
+     M: gl.constexpr, SCORE_ROWS: gl.constexpr, WARPS: gl.constexpr, WC: gl.constexpr, BASE: gl.constexpr = 0, BATCHED: gl.constexpr = False, SCORE_BAND_MAJOR: gl.constexpr = False,
++    ROOTS=None,
+ ):
+     if BATCHED:
+         req = gl.program_id(2)
+@@ -89,14 +90,24 @@
+             codes = gl.arange(0,256,layout=dl).to(gl.uint8)
+             values = _e4m3fn_as_f32_scaled_down(codes.to(gl.float8e4nv,bitcast=True))
+             lookup = gl.allocate_shared_memory(gl.float32,(256,),sl,values)
++        if ROOTS is not None:
++            root = gl.load(ROOTS + gl.program_id(1) + first_workgroup)
++        else:
++            root = -1
+         for tile in loop_range(TILES_PER_WORKGROUP, num_stages=1):
+             tile_base = start + tile * 32
+             if tile_base < length:
+                 token = tile_base + kt
+-                slots = gl.load(INDEX + kv_start + token, token < length, 0).to(gl.int32)
+-                packed = buffer_load(K.to(gl.pointer_type(gl.uint32)),
+-                                     slots[:, None] * 128 + group * 64 + words[None, :],
+-                                     (token < length)[:, None], 0)
++                if root >= 0:
++                    packed = buffer_load(
++                        K.to(gl.pointer_type(gl.uint32)) + (root + tile * 32) * 128,
++                        kt[:, None] * 128 + group * 64 + words[None, :],
++                    )
++                else:
++                    slots = gl.load(INDEX + kv_start + token, token < length, 0).to(gl.int32)
++                    packed = buffer_load(K.to(gl.pointer_type(gl.uint32)),
++                                         slots[:, None] * 128 + group * 64 + words[None, :],
++                                         (token < length)[:, None], 0)
+                 if USE_FP8_TABLE:
+                     b0 = packed.to(gl.uint8)
+                     b1 = (packed >> 8).to(gl.uint8)

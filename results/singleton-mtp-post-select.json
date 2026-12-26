@@ -1,0 +1,71 @@
+{
+  "physical_gpus": 2,
+  "tp_collective": "RCCL (isolated operator replay)",
+  "exact_cases": 64,
+  "exact_tensors": 768,
+  "timings_ms": {
+    "6": {
+      "tail0": [
+        0.467781,
+        0.468369
+      ],
+      "tail1": [
+        0.418134,
+        0.419485
+      ],
+      "tail4": [
+        0.473585,
+        0.474127
+      ],
+      "front0": [
+        0.151452,
+        0.152713
+      ],
+      "front1": [
+        0.144162,
+        0.145836
+      ]
+    },
+    "7": {
+      "tail0": [
+        0.468961,
+        0.46907
+      ],
+      "tail1": [
+        0.417026,
+        0.417042
+      ],
+      "tail4": [
+        0.468751,
+        0.468799
+      ],
+      "front0": [
+        0.151539,
+        0.151559
+      ],
+      "front1": [
+        0.143932,
+        0.145625
+      ]
+    }
+  },
+  "runner": {
+    "checked": 42,
+    "schemas": [
+      "all KV rows passed while projecting one accepted row",
+      "batch eight",
+      "dynamic last accepted index",
+      "front",
+      "fused row selection only in singleton graph",
+      "mode",
+      "multi",
+      "multi-request shape retained",
+      "no accept",
+      "singleton",
+      "width"
+    ],
+    "gpu_graph": false
+  },
+  "live_deployment": false,
+  "model_requests_sent": 0
+}

@@ -1,0 +1,343 @@
+{
+  "scope": "Archived operator playback on the original two MI210 TP ranks, with a 255,106-token prefix. No end-to-end generation request or production modification.",
+  "channel": "HIP graphs with four attention calls sharing the graph metadata",
+  "all_calls_use_one_folded_buffer": [
+    {
+      "feature_width": 64,
+      "waves": 1,
+      "half_vector_read": 2,
+      "prefetch_tiles": 2,
+      "comparisons": 16,
+      "exact_comparisons": 16,
+      "archive_ms": [
+        {
+          "rank": 0,
+          "nodes": 6,
+          "before": 5.375406980514526,
+          "after": 5.171267032623291
+        },
+        {
+          "rank": 0,
+          "nodes": 7,
+          "before": 5.42681884765625,
+          "after": 5.218439102172852
+        },
+        {
+          "rank": 1,
+          "nodes": 6,
+          "before": 5.373380899429321,
+          "after": 5.218012094497681
+        },
+        {
+          "rank": 1,
+          "nodes": 7,
+          "before": 5.42591404914856,
+          "after": 5.231575012207031
+        }
+      ],
+      "short_delta_ms_median": -0.05756986141204834
+    },
+    {
+      "feature_width": 64,
+      "waves": 1,
+      "half_vector_read": 2,
+      "prefetch_tiles": 4,
+      "comparisons": 16,
+      "exact_comparisons": 16,
+      "archive_ms": [
+        {
+          "rank": 0,
+          "nodes": 6,
+          "before": 5.376657247543335,
+          "after": 5.173517465591431
+        },
+        {
+          "rank": 0,
+          "nodes": 7,
+          "before": 5.428459167480469,
+          "after": 5.218639373779297
+        },
+        {
+          "rank": 1,
+          "nodes": 6,
+          "before": 5.3754518032073975,
+          "after": 5.220162868499756
+        },
+        {
+          "rank": 1,
+          "nodes": 7,
+          "before": 5.423794507980347,
+          "after": 5.2287657260894775
+        }
+      ],
+      "short_delta_ms_median": -0.05778990685939789
+    },
+    {
+      "feature_width": 128,
+      "waves": 2,
+      "half_vector_read": 0,
+      "prefetch_tiles": 2,
+      "comparisons": 16,
+      "exact_comparisons": 16,
+      "archive_ms": [
+        {
+          "rank": 0,
+          "nodes": 6,
+          "before": 5.377057075500488,
+          "after": 5.251767158508301
+        },
+        {
+          "rank": 0,
+          "nodes": 7,
+          "before": 5.430208921432495,
+          "after": 5.311398983001709
+        },
+        {
+          "rank": 1,
+          "nodes": 6,
+          "before": 5.373731851577759,
+          "after": 5.261942386627197
+        },
+        {
+          "rank": 1,
+          "nodes": 7,
+          "before": 5.427793979644775,
+          "after": 5.313884735107422
+        }
+      ],
+      "short_delta_ms_median": 0.019774794578552246
+    }
+  ],
+  "one_folded_call_and_three_raw_calls": [
+    {
+      "feature_width": 64,
+      "waves": 1,
+      "half_vector_read": 2,
+      "prefetch_tiles": 2,
+      "comparisons": 16,
+      "exact_comparisons": 16,
+      "archive_ms": [
+        {
+          "rank": 0,
+          "nodes": 6,
+          "before": 5.406843423843384,
+          "after": 5.299782991409302
+        },
+        {
+          "rank": 0,
+          "nodes": 7,
+          "before": 5.417243242263794,
+          "after": 5.342232942581177
+        },
+        {
+          "rank": 1,
+          "nodes": 6,
+          "before": 5.379450559616089,
+          "after": 5.308660984039307
+        },
+        {
+          "rank": 1,
+          "nodes": 7,
+          "before": 5.4421608448028564,
+          "after": 5.348361492156982
+        }
+      ],
+      "short_delta_ms_median": 0.017110005021095276
+    }
+  ],
+  "withdrawn_wider_configurations_from_initial_probe": [
+    {
+      "feature_width": 128,
+      "waves": 1,
+      "half_vector_read": 2,
+      "prefetch_tiles": 2,
+      "comparisons": 5,
+      "exact_comparisons": 5,
+      "archive_ms": [
+        {
+          "rank": 0,
+          "nodes": 6,
+          "before": 5.382820129394531,
+          "after": 6.683457612991333
+        },
+        {
+          "rank": 0,
+          "nodes": 7,
+          "before": 5.426893472671509,
+          "after": 6.708601951599121
+        }
+      ],
+      "short_delta_ms_median": 0.20882979035377502
+    },
+    {
+      "feature_width": 256,
+      "waves": 4,
+      "half_vector_read": 0,
+      "prefetch_tiles": 2,
+      "comparisons": 5,
+      "exact_comparisons": 5,
+      "archive_ms": [
+        {
+          "rank": 0,
+          "nodes": 6,
+          "before": 5.381900072097778,
+          "after": 6.295678377151489
+        },
+        {
+          "rank": 0,
+          "nodes": 7,
+          "before": 5.4275736808776855,
+          "after": 6.545472145080566
+        }
+      ],
+      "short_delta_ms_median": 0.08162996172904968
+    }
+  ],
+  "mixed_geometry_source": "recorded distinct archived layers",
+  "distinct_archived_layers_replay_exit": 0,
+  "failures": [
+    "First fixture used a pool that cannot be weak-referenced.",
+    "Second run stopped at configured GPU-memory headroom with the full candidate set."
+  ],
+  "verified_tensors": 304,
+  "stages": [
+    "QK scores",
+    "PV partials",
+    "log-sum-exp",
+    "FP16 output"
+  ],
+  "deployment": false,
+  "fuse_key_address_certification_into_tree_metadata": {
+    "source": "Separate registered and unregistered buffers containing identical archived bytes.",
+    "references": "A CPU check of every 128-token prefix block and the prior GPU attention graph.",
+    "compared_tensors": 112,
+    "direct_blocks_then_fused": {
+      "archive": [
+        1860,
+        1993
+      ],
+      "fragmented": [
+        1736,
+        1985
+      ],
+      "short": [
+        244,
+        256
+      ]
+    },
+    "paired_ms": [
+      {
+        "rank": 0,
+        "nodes": 6,
+        "scenario": "archive",
+        "before": 5.305102109909058,
+        "after": 5.288682222366333
+      },
+      {
+        "rank": 0,
+        "nodes": 6,
+        "scenario": "fragmented",
+        "before": 5.283612012863159,
+        "after": 5.258981943130493
+      },
+      {
+        "rank": 0,
+        "nodes": 6,
+        "scenario": "short",
+        "before": 0.86068195104599,
+        "after": 0.8524519801139832
+      },
+      {
+        "rank": 0,
+        "nodes": 6,
+        "scenario": "archive-return",
+        "before": 5.3021321296691895,
+        "after": 5.286001920700073
+      },
+      {
+        "rank": 0,
+        "nodes": 7,
+        "scenario": "archive",
+        "before": 5.345462083816528,
+        "after": 5.33619236946106
+      },
+      {
+        "rank": 0,
+        "nodes": 7,
+        "scenario": "fragmented",
+        "before": 5.333572149276733,
+        "after": 5.318701982498169
+      },
+      {
+        "rank": 0,
+        "nodes": 7,
+        "scenario": "short",
+        "before": 0.8594219982624054,
+        "after": 0.8517918586730957
+      },
+      {
+        "rank": 0,
+        "nodes": 7,
+        "scenario": "archive-return",
+        "before": 5.345282316207886,
+        "after": 5.337972402572632
+      },
+      {
+        "rank": 1,
+        "nodes": 6,
+        "scenario": "archive",
+        "before": 5.304818868637085,
+        "after": 5.28717827796936
+      },
+      {
+        "rank": 1,
+        "nodes": 6,
+        "scenario": "fragmented",
+        "before": 5.276609182357788,
+        "after": 5.259159088134766
+      },
+      {
+        "rank": 1,
+        "nodes": 6,
+        "scenario": "short",
+        "before": 0.844288170337677,
+        "after": 0.8421782553195953
+      },
+      {
+        "rank": 1,
+        "nodes": 6,
+        "scenario": "archive-return",
+        "before": 5.301229000091553,
+        "after": 5.288199186325073
+      },
+      {
+        "rank": 1,
+        "nodes": 7,
+        "scenario": "archive",
+        "before": 5.355788946151733,
+        "after": 5.337728977203369
+      },
+      {
+        "rank": 1,
+        "nodes": 7,
+        "scenario": "fragmented",
+        "before": 5.339509010314941,
+        "after": 5.315789222717285
+      },
+      {
+        "rank": 1,
+        "nodes": 7,
+        "scenario": "short",
+        "before": 0.8710581660270691,
+        "after": 0.8587583303451538
+      },
+      {
+        "rank": 1,
+        "nodes": 7,
+        "scenario": "archive-return",
+        "before": 5.356799364089966,
+        "after": 5.33484959602356
+      }
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "physical_mi210": 2,
+  "projection_reduce_norm_operations_per_timed_graph": 24,
+  "comparisons": [
+    {
+      "rank": 1,
+      "rows": 6,
+      "graph_ms": {
+        "rccl": 1.513918,
+        "staged": 0.931998,
+        "direct": 0.890718
+      },
+      "bits": [
+        0,
+        0
+      ],
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 168
+    },
+    {
+      "rank": 0,
+      "rows": 6,
+      "graph_ms": {
+        "rccl": 1.513922,
+        "staged": 0.937121,
+        "direct": 0.890882
+      },
+      "bits": [
+        0,
+        0
+      ],
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 168
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "graph_ms": {
+        "rccl": 1.587037,
+        "staged": 1.000318,
+        "direct": 0.944319
+      },
+      "bits": [
+        0,
+        0
+      ],
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 168
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "graph_ms": {
+        "rccl": 1.538563,
+        "staged": 0.950401,
+        "direct": 0.904001
+      },
+      "bits": [
+        0,
+        0
+      ],
+      "interleaved_56_bits": 0,
+      "tensor_comparisons": 168
+    }
+  ],
+  "exact_tensors": 672,
+  "publication_buffer_rows": 56,
+  "singleton_publication_rows": 8,
+  "dispatch_checks": [
+    "mlp",
+    "deferred_attention",
+    "ordinary_attention",
+    "skip",
+    "attention_dp",
+    "decode_attn_tp",
+    "not_quantized",
+    "attention_scatter",
+    "attention_quant",
+    "attention_compiling",
+    "attention_skip",
+    "default_off"
+  ],
+  "modeled_savings_ms_if_128_calls_take_direct_path": [
+    3.384,
+    3.428
+  ],
+  "local_only": true,
+  "whole_model_replayed": false,
+  "production_deployed": false
+}

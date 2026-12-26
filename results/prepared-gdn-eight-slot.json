@@ -1,0 +1,477 @@
+{
+  "physical_mi210": 2,
+  "gdn_layers_per_graph": 48,
+  "source": "Archived near-window activations and GDN state from the unchanged AWQ checkpoint",
+  "baseline": "Production ordered causal convolution and tree GDN",
+  "candidate": "Fused convolution gates and graph-shared ancestor paths",
+  "compared": [
+    "GDN output",
+    "rolling convolution window",
+    "all candidate convolution windows",
+    "all candidate recurrent states",
+    "parent mapping"
+  ],
+  "rank_cases": [
+    {
+      "rank": 0,
+      "cases": [
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            2
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7463248570760093,
+            1.0342668692270913
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            1,
+            0,
+            2,
+            3
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7394848664601645,
+            1.0032399495442708
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7245314915974936,
+            1.3002353111902871
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.743058204650879,
+            0.8834325075149536
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            1,
+            1,
+            3,
+            4
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7323912779490152,
+            1.169421156247457
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            2,
+            2
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            2.005433400472005,
+            1.0599471728006997
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            1,
+            0,
+            2,
+            3,
+            5
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.9944534301757812,
+            1.2365283171335855
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.981013298034668,
+            1.4888767401377359
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            2.003086725870768,
+            0.9185661872227986
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            1,
+            1,
+            3,
+            4,
+            4
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.996093511581421,
+            1.3132354418436685
+          ]
+        }
+      ]
+    },
+    {
+      "rank": 1,
+      "cases": [
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            2
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7483196258544922,
+            1.0323971509933472
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            1,
+            0,
+            2,
+            3
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7409663200378418,
+            1.0033303499221802
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.7249130407969158,
+            1.3001980781555176
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.744499683380127,
+            0.8858032623926799
+          ]
+        },
+        {
+          "rows": 6,
+          "topology": [
+            0,
+            0,
+            1,
+            1,
+            3,
+            4
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.733139673868815,
+            1.1666642824808757
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            2,
+            2
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            2.009914000829061,
+            1.063763896624247
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            1,
+            0,
+            2,
+            3,
+            5
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            2.0006940364837646,
+            1.2382912238438926
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            1.986700693766276,
+            1.4906388918558757
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            2.00696063041687,
+            0.9211099942525228
+          ]
+        },
+        {
+          "rows": 7,
+          "topology": [
+            0,
+            0,
+            1,
+            1,
+            3,
+            4,
+            4
+          ],
+          "different_elements": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "round_ms": [
+            2.000827391942342,
+            1.3160181442896526
+          ]
+        }
+      ]
+    }
+  ],
+  "real_request_replay": false
+}

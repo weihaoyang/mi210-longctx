@@ -1,0 +1,35 @@
+--- a/python/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
++++ b/python/sglang/kernels/ops/attention/gfx90a_pv_head_bands.py
+@@ -407,10 +407,28 @@
+     assert affine.shape==(part.shape[2],3) and affine.is_contiguous()
+     assert lens.shape==splits.shape==(width,)
+     max_splits=part.shape[2]
+-    pv_head_band[(2*triton.cdiv(width*6,16),max_splits,4)](
+-        scores,v,indptr,indices,lens,splits,part,lse,paths,prefix,affine,
+-        indices.numel(),max_splits,width,16,64,4,1,True,True,3,scores.shape[2],width,1,
+-        num_warps=1,num_stages=2,waves_per_eu=1,
++    half = None
++    if os.getenv("MI210_GFX90A_SINGLETON_FOLDED_V") == "1":
++        from sglang.kernels.ops.kvcache.gfx90a_single_folded_value import expanded
++
++        half = expanded(v)
++
++    grid = (2 * triton.cdiv(width * 6, 16), max_splits, 4)
++    if half is not None:
++        from sglang.kernels.ops.attention.gfx90a_pv_folded_half import pv_head_band as pv_half
++
++        pv_half[grid](
++            scores, half, indptr, indices, lens, splits, part, lse, paths, prefix, affine,
++            indices.numel(), max_splits, width, 16, 64, 4, 1, True, False, 3,
++            scores.shape[2], width, 1, VEC=2,
++            num_warps=1, num_stages=2, waves_per_eu=1,
++        )
++        return
++
++    pv_head_band[grid](
++        scores, v, indptr, indices, lens, splits, part, lse, paths, prefix, affine,
++        indices.numel(), max_splits, width, 16, 64, 4, 1, True, True, 3,
++        scores.shape[2], width, 1, num_warps=1, num_stages=2, waves_per_eu=1,
+     )
+ 
+ 

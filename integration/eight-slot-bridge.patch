@@ -1,0 +1,65 @@
+--- a/bridge.py
++++ b/bridge.py
+@@ -1,10 +1,13 @@
++import asyncio
+ from contextlib import asynccontextmanager
+ from itertools import count
+ from pathlib import Path
+ 
++import anyio
+ from fastapi import FastAPI, Request, Response
+ from fastapi.responses import JSONResponse, StreamingResponse
+ import httpx
+ from prometheus_client.parser import text_string_to_metric_families
++from starlette.requests import ClientDisconnect
+ from transformers import AutoTokenizer
+ 
+@@ -22,5 +25,11 @@
+ def slot_capacity(info):
+     budget = info.get("max_total_num_tokens", info.get("max_total_tokens", 0))
+-    capacity = min(CAPACITY, info.get("max_running_requests", 0), budget // CONTEXT)
++    if info.get("page_size") != 1 or info.get("speculative_algorithm") != "EAGLE":
++        raise RuntimeError("Unexpected SGLang KV allocation policy")
++    steps = info["speculative_num_steps"]
++    topk = info["speculative_eagle_topk"]
++    draft = info["speculative_num_draft_tokens"]
++    decode_reserve = 2 * max(steps * topk, draft)
++    capacity = min(CAPACITY, info.get("max_running_requests", 0), budget // (CONTEXT + decode_reserve))
+     if capacity < 1:
+         raise RuntimeError("SGLang lacks capacity for a complete request")
+@@ -110,4 +119,22 @@
+ 
+ 
++async def send_connected(client, upstream_request, request):
++    pending = asyncio.create_task(client.send(upstream_request, stream=True))
++    try:
++        while not pending.done():
++            done, _ = await asyncio.wait({pending}, timeout=0.25)
++            if not done and await request.is_disconnected():
++                raise ClientDisconnect()
++        return pending.result()
++    except BaseException:
++        # A response can acquire the pool connection as a disconnect arrives.
++        with anyio.CancelScope(shield=True):
++            pending.cancel()
++            [result] = await asyncio.gather(pending, return_exceptions=True)
++            if isinstance(result, httpx.Response):
++                await result.aclose()
++        raise
++
++
+ @app.api_route("/v1/{route:path}", methods=["GET","POST"])
+ async def forward(route:str, request:Request):
+@@ -138,5 +165,11 @@
+             body = None
+         req = client.build_request(request.method,"/v1/"+route,params=request.url.query,json=body)
+-        response = await client.send(req,stream=True)
++        if slot is None:
++            response = await client.send(req, stream=True)
++        else:
++            response = await send_connected(client, req, request)
++    except ClientDisconnect:
++        tasks.pop(slot, None)
++        return Response(status_code=499)
+     except httpx.HTTPError:
+         if slot is not None: tasks.pop(slot,None)

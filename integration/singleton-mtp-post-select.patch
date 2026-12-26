@@ -1,0 +1,105 @@
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -1207,8 +1207,9 @@
+         positions: torch.Tensor,
+         hidden_states: torch.Tensor,
+         forward_batch: ForwardBatch,
+-    ) -> torch.Tensor:
+-        """Full attention forward pass."""
++        residual: Optional[torch.Tensor],
++    ) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
++        """Run full attention and project the rows needed for the next layer."""
+         if _is_cuda and self.attn_output_gate:
+             q, k, v, gate = self.forward_prepare_cuda_fused(
+                 positions=positions,
+@@ -1237,7 +1238,13 @@
+ 
+         attn_output = self.attn(q, k, v, forward_batch)
+ 
+-        if self.attn_output_gate:
++        if getattr(forward_batch.spec_info, "mi210_singleton_post_select", False):
++            from sglang.kernels.ops.gemm.gfx90a_mtp_rows import accepted_gate
++
++            attn_output, residual = accepted_gate(
++                attn_output, gate, residual, forward_batch.spec_info.num_accept_tokens
++            )
++        elif self.attn_output_gate:
+             if not _is_npu:
+                 attn_output = fused_sigmoid_mul(attn_output, gate, inplace=True)
+             else:
+@@ -1245,7 +1252,7 @@
+                 attn_output.mul_(torch.sigmoid(gate_val))
+ 
+         output, _ = self.o_proj(attn_output)
+-        return output
++        return output, residual
+ 
+     def forward(
+         self,
+@@ -1266,10 +1273,11 @@
+         )
+ 
+         if not forward_batch.forward_mode.is_idle() and hidden_states.shape[0] > 0:
+-            hidden_states = self.self_attention(
++            hidden_states, residual = self.self_attention(
+                 positions=positions,
+                 hidden_states=hidden_states,
+                 forward_batch=forward_batch,
++                residual=residual,
+             )
+ 
+         # Fully Connected
+--- a/python/sglang/srt/models/qwen3_5_mtp.py
++++ b/python/sglang/srt/models/qwen3_5_mtp.py
+@@ -208,7 +208,10 @@
+ 
+             hidden_states = forward_batch.spec_info.hidden_states
+ 
+-            if getattr(forward_batch.spec_info, "mi210_accepted_attention", False):
++            if (
++                getattr(forward_batch.spec_info, "mi210_accepted_attention", False)
++                or getattr(forward_batch.spec_info, "mi210_singleton_post_select", False)
++            ):
+                 from sglang.kernels.ops.gemm.gfx90a_mtp_rows import paired_gemma
+ 
+                 embedding_norm = self.pre_fc_norm_embedding
+--- a/python/sglang/srt/speculative/eagle_draft_extend_cuda_graph_runner.py
++++ b/python/sglang/srt/speculative/eagle_draft_extend_cuda_graph_runner.py
+@@ -154,6 +154,15 @@
+             and os.getenv("MI210_GFX90A_TRIM_DRAFT_EXTEND") == "1"
+             and torch.cuda.get_device_properties(model_runner.device).gcnArchName.split(":")[0] == "gfx90a"
+         )
++        self._mi210_singleton_post_select = False
++        if self._mi210_singleton_tail and os.getenv("MI210_GFX90A_MTP_POST_SELECT") == "1":
++            layer = model.model.layers[0]
++            tail_projections = (layer.o_proj, layer.mlp.gate_up_proj, layer.mlp.down_proj)
++            self._mi210_singleton_post_select = layer.attn_output_gate and all(
++                type(proj.quant_method).__name__ == "UnquantizedLinearMethod"
++                and proj.weight.dtype == torch.float16
++                for proj in tail_projections
++            )
+         self.max_num_token = self.max_bs * self.captured_req_width
+ 
+         self.draft_extend_attn_backend.init_cuda_graph_state(
+@@ -458,9 +467,11 @@
+ 
+         spec_info.mi210_accepted_attention = self._mi210_accepted_attention and bs == 8
+         spec_info.mi210_singleton_tail = singleton_tail
++        post_select = singleton_tail and self._mi210_singleton_post_select
++        spec_info.mi210_singleton_post_select = post_select
+ 
+         def run_once():
+-            if singleton_tail:
++            if singleton_tail and not post_select:
+                 spec_info.select_index = (num_accept_tokens - 1).to(torch.int64)
+             self.draft_extend_attn_backend.init_forward_metadata_in_graph(forward_batch)
+ 
+@@ -522,6 +533,8 @@
+         if singleton_tail:
+             num_accept_tokens.fill_(self.captured_req_width)
+             logging.getLogger(__name__).info("gfx90a singleton selected vocabulary graph captured")
++            if post_select:
++                logging.getLogger(__name__).info("gfx90a singleton one-row MTP tail graph captured")
+ 
+     def execute(self, forward_batch: ForwardBatch):
+         assert forward_batch.out_cache_loc is not None

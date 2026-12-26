@@ -1,0 +1,394 @@
+{
+  "test": "Double-MI210 isolated replay of the AWQ forward entry points with the original TP shards and captured model activations.",
+  "gpu_execution": "Each original tensor-parallel shard was checked on its corresponding physical MI210.",
+  "graph_ms_basis": "Original and candidate each contain three layers in every timing entry.",
+  "active_rows": [
+    6,
+    7
+  ],
+  "fallback_rows_checked": [
+    1,
+    8
+  ],
+  "exact_cases": 24,
+  "exact_tensors": 72,
+  "comparisons": [
+    {
+      "rank": 0,
+      "rows": 6,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.299254,
+        0.269899
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.303779,
+        0.271439
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 1,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.590703,
+        0.592038
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 8,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.652704,
+        0.652799
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 6,
+      "projection": "dense_attention_qkv",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.108461,
+        0.098996
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "projection": "dense_attention_qkv",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.108452,
+        0.099016
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 6,
+      "projection": "gated_attention_in",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.111467,
+        0.099676
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "projection": "gated_attention_in",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.111727,
+        0.099931
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 6,
+      "projection": "dense_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.079286,
+        0.072421
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "projection": "dense_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.078606,
+        0.072671
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 6,
+      "projection": "gated_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.079761,
+        0.072901
+      ]
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "projection": "gated_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.078871,
+        0.072711
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.289663,
+        0.262518
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.295238,
+        0.269058
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 1,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.594216,
+        0.594086
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 8,
+      "projection": "mlp_with_original_down_entry",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.658432,
+        0.657607
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "projection": "dense_attention_qkv",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.109141,
+        0.099246
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "projection": "dense_attention_qkv",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.108996,
+        0.099301
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "projection": "gated_attention_in",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.112941,
+        0.099886
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "projection": "gated_attention_in",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.112991,
+        0.100061
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "projection": "dense_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.079441,
+        0.072191
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "projection": "dense_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.078786,
+        0.072241
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "projection": "gated_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.079416,
+        0.072491
+      ]
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "projection": "gated_attention_out",
+      "bit_differences": [
+        0,
+        0,
+        0
+      ],
+      "graph_ms": [
+        0.078791,
+        0.072336
+      ]
+    }
+  ],
+  "weighted_projection_ms": [
+    {
+      "rank": 0,
+      "rows": 6,
+      "original_ms": 10.445053,
+      "candidate_ms": 9.433306,
+      "difference_ms": 1.011748
+    },
+    {
+      "rank": 0,
+      "rows": 7,
+      "original_ms": 10.527828,
+      "candidate_ms": 9.46864,
+      "difference_ms": 1.059188
+    },
+    {
+      "rank": 1,
+      "rows": 6,
+      "original_ms": 10.262963,
+      "candidate_ms": 9.27274,
+      "difference_ms": 0.990223
+    },
+    {
+      "rank": 1,
+      "rows": 7,
+      "original_ms": 10.368432,
+      "candidate_ms": 9.413141,
+      "difference_ms": 0.955291
+    }
+  ],
+  "invocation_counts": {
+    "mlp_with_original_down_entry": 64,
+    "dense_attention_qkv": 16,
+    "gated_attention_in": 48,
+    "dense_attention_out": 16,
+    "gated_attention_out": 48
+  },
+  "weighted_ms_is_full_model_latency": false,
+  "candidate_new_resident_weight_bytes": 0,
+  "whole_model_replayed": false,
+  "production_deployed": false
+}

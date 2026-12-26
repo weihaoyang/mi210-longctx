@@ -1,0 +1,377 @@
+{
+  "scope": "Paired HIP Graph replay on two AMD Instinct MI210 GPUs using captured V bytes and scores",
+  "comparison": [
+    "FP8 V singleton dispatch",
+    "Singleton dispatch reusing the preallocated folded FP16 V sidecar"
+  ],
+  "measured_stages": [
+    "PV",
+    "softmax merge"
+  ],
+  "resident_sidecar_layers_exercised": 1,
+  "additional_sidecar_bytes_in_server_dispatch": 0,
+  "bit_exact_cases": 16,
+  "comparisons_per_case": [
+    "candidate vs control",
+    "layer-transfer fallback vs control"
+  ],
+  "compared_tensors": [
+    "PV partials",
+    "LSE",
+    "FP16 output"
+  ],
+  "rows": [
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "archive",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7699667612711589,
+        0.7102595170338949
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.8938878377278645,
+        0.859380841255188
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "short",
+      "prefix": 32768,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.24886883298556012,
+        0.22298858563105264
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 6,
+      "scenario": "refresh",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7695667346318562,
+        0.7102994918823242
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "archive",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7719933191935222,
+        0.7156062523523967
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.9079812367757161,
+        0.8650741577148438
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "short",
+      "prefix": 32768,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.24868216117223102,
+        0.22456199924151105
+      ]
+    },
+    {
+      "rank": 0,
+      "width": 7,
+      "scenario": "refresh",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7707933187484741,
+        0.7150995333989462
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "archive",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7689230839411418,
+        0.7119361559549968
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.8908436695734661,
+        0.8602700630823771
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "short",
+      "prefix": 32768,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.24884099761645,
+        0.22209425767262775
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 6,
+      "scenario": "refresh",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7697363297144572,
+        0.7117494742075602
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "archive",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7694300810496013,
+        0.7134964466094971
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "fragmented",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.9087505737940471,
+        0.868177056312561
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "short",
+      "prefix": 32768,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.2481478254000346,
+        0.22486766179402667
+      ]
+    },
+    {
+      "rank": 1,
+      "width": 7,
+      "scenario": "refresh",
+      "prefix": 255106,
+      "bit_differences": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "paired_ms": [
+        0.7696700890858968,
+        0.7132298151652019
+      ]
+    }
+  ]
+}

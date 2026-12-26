@@ -19,7 +19,7 @@
 +            os.getenv("MI210_GFX90A_ONE_FOLDED_V") == "1"
 +            and type(self) is MHATokenToKVPool and self.kv_cache_layout == "nhd"
 +            and not self.post_capture_active
-+            and self.page_size == 1 and self.layer_num == 16 and 0 < self.size <= 2096384
++            and self.page_size == 1 and self.layer_num == 16 and 0 < self.size <= 2097408
 +            and self.dtype == torch.float8_e4m3fn and self.store_dtype == torch.uint8
 +            and torch.version.hip is not None
 +            and self.v_buffer[0].shape == (self.size + 1, 2, 256)
