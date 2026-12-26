@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -35,6 +36,7 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False, tr
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "Accept": "text/event-stream"},
     )
+    started_at = datetime.now(timezone.utc).isoformat()
     start = perf_counter()
     completions = [None for _ in inputs]
     frames = [[] for _ in inputs]
@@ -97,7 +99,9 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False, tr
             "completion_tokens": count,
             "first_frame_tokens": first_count,
             "token_frames": len(token_frames),
+            "request_started_at_utc": started_at,
             "ttft_seconds": first - start,
+            "time_to_last_token_seconds": last - start,
             "decode_seconds": decode_seconds,
             "decode_tokens_per_second": (count - first_count) / decode_seconds,
             "request_tokens_per_second": count / (last - start),
@@ -187,7 +191,7 @@ def measure(base_url, model, archive, limit, repeats, timeout, *,
         "max_new_tokens": limit,
         "cold": rows[0],
         "replays": rows[1:],
-        "replay_median_decode_tokens_per_second": median(x["decode_tokens_per_second"] for x in rows[1:]),
+        "replay_median_decode_tokens_per_second": median(x["decode_tokens_per_second"] for x in rows[1:]) if repeats else None,
     }
 
 
@@ -275,15 +279,17 @@ def main():
     parser.add_argument("--max-input-tokens", type=int, help="Reject archives above this length before sending")
     parser.add_argument("--require-cold-first", action="store_true",
                         help="Require every first-pass response to report zero cached prompt tokens")
-    parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--process-state", choices=("process-first", "warmed-process", "unknown"), default="unknown",
+                        help="Operator-declared process state at the first request; not inferred from KV cache counts")
+    parser.add_argument("--repeats", type=int, default=3, help="Additional passes; use 0 for individually isolated runs")
     parser.add_argument("--timeout", type=float, default=900)
     parser.add_argument("--verify-output", action="store_true", help="Hash token IDs, logprobs and top-5")
     parser.add_argument("--trace-output", action="store_true",
                         help="Include prefix digests for public/synthetic outputs only; implies --verify-output")
     parser.add_argument("--manifest", type=Path, help="Operator-supplied JSON run manifest (model/runtime/hardware/variant)")
     args = parser.parse_args()
-    if min(args.max_new_tokens, args.parallel, args.min_input_tokens, args.repeats, args.timeout) <= 0:
-        parser.error("Token limits, parallel requests, repeats, and timeout must be positive")
+    if min(args.max_new_tokens, args.parallel, args.min_input_tokens, args.timeout) <= 0 or args.repeats < 0:
+        parser.error("Token limits, parallel requests, and timeout must be positive; repeats cannot be negative")
     if args.atomic_admission and args.parallel < 2:
         parser.error("--atomic-admission requires at least two concurrent requests")
     if args.max_input_tokens is not None and args.max_input_tokens < args.min_input_tokens:
@@ -306,6 +312,7 @@ def main():
     else:
         report = measure_batch(*destination, args.parallel, *settings, **options,
                                atomic_admission=args.atomic_admission)
+    report["process_state_at_first_request"] = args.process_state
     if manifest is not None:
         report["manifest"] = manifest
     print(json.dumps(report, indent=2, ensure_ascii=False))

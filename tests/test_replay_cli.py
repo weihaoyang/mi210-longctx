@@ -51,7 +51,8 @@ class CliTest(unittest.TestCase):
                     args = [sys.executable, "-m", "mi210_longctx.dialogue_speed",
                             "--base-url", f"http://127.0.0.1:{server.server_port}/{variant}",
                             "--model", "not-loaded", "--archive", str(archive),
-                            "--max-new-tokens", "3", "--repeats", "1", "--trace-output", "--manifest", str(manifest)]
+                            "--max-new-tokens", "3", "--repeats", "0", "--process-state", "warmed-process",
+                            "--require-cold-first", "--trace-output", "--manifest", str(manifest)]
                     result = subprocess.run(args, capture_output=True, check=True, text=True, timeout=15)
                     path = folder / (variant + ".json")
                     path.write_text(result.stdout)
@@ -59,11 +60,13 @@ class CliTest(unittest.TestCase):
                 baseline, same, changed = (run(v) for v in ("control", "same", "changed"))
                 def check(candidate):
                     return subprocess.run([sys.executable, "-m", "mi210_longctx.replay_compare",
-                                           str(baseline), str(candidate), "--require-exact"],
+                                           str(baseline), str(candidate), "--require-exact", "--require-known-process-state"],
                                           capture_output=True, text=True, timeout=10)
                 exact = check(same)
                 self.assertEqual(exact.returncode, 0, exact.stderr)
-                self.assertEqual(json.loads(exact.stdout)["exact_pairs"], 2)
+                self.assertEqual(json.loads(exact.stdout)["exact_pairs"], 1)
+                self.assertEqual(json.loads(baseline.read_text())["replays"], [])
+                self.assertEqual(json.loads(baseline.read_text())["process_state_at_first_request"], "warmed-process")
                 varied = check(changed)
                 self.assertEqual(varied.returncode, 1, varied.stderr)
                 report = json.loads(varied.stdout)

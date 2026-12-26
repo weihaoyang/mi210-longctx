@@ -52,6 +52,20 @@ class ReplayTests(unittest.TestCase):
         self.assertTrue(result["all_exact"])
         self.assertEqual(result["exact_pairs"], 2)
 
+    def test_kv_empty_does_not_establish_process_state(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a, b = receipt(row, "a"), receipt(copy.deepcopy(row), "b")
+        with self.assertRaisesRegex(ValueError, "explicitly declared"):
+            compare(a, b, require_known_process_state=True)
+        a["process_state_at_first_request"] = "process-first"
+        b["process_state_at_first_request"] = "warmed-process"
+        with self.assertRaisesRegex(ValueError, "Unpaired process-state"):
+            compare(a, b)
+        b["process_state_at_first_request"] = "process-first"
+        self.assertTrue(compare(a, b, require_known_process_state=True)["all_exact"])
+        self.assertEqual(row["ttft_seconds"] + row["decode_seconds"], row["time_to_last_token_seconds"])
+        self.assertTrue(row["request_started_at_utc"].endswith("+00:00"))
+
     def test_first_differing_id_even_with_equal_length(self):
         a = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
         b = replay([event([3], 1), event([6, 5], 3, {"type": "length"})])[0]

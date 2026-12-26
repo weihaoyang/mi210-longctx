@@ -52,7 +52,7 @@ def checked_rate(row, name):
     return value
 
 
-def compare(left, right):
+def compare(left, right, *, require_known_process_state=False):
     """Match requests by ordered input identity, phase and slot; refuse confounds."""
     a, b = validate_manifest(left["manifest"]), validate_manifest(right["manifest"])
     if a["base"] != b["base"]:
@@ -60,6 +60,13 @@ def compare(left, right):
     for key in ("input_sha256", "max_new_tokens", "parallel", "admission"):
         if left.get(key) != right.get(key):
             raise ValueError(f"Unpaired workload: {key}")
+    process_states = [r.get("process_state_at_first_request", "unknown") for r in (left, right)]
+    if any(state not in ("process-first", "warmed-process", "unknown") for state in process_states):
+        raise ValueError("Invalid process-state declaration")
+    if process_states[0] != process_states[1]:
+        raise ValueError("Unpaired process-state declarations")
+    if require_known_process_state and process_states[0] == "unknown":
+        raise ValueError("Process state must be explicitly declared for this comparison")
     expected = left.get("parallel", 1)
     if type(expected) is not int or expected <= 0:
         raise ValueError("Invalid concurrency")
@@ -103,11 +110,15 @@ def compare(left, right):
                 "phase": phase, "slot": slot, "cached_tokens": x["cached_tokens"],
                 "input_sha256": digests[slot],
                 "output_tokens": [x["completion_tokens"], y["completion_tokens"]],
+                "first_frame_tokens": [x.get("first_frame_tokens"), y.get("first_frame_tokens")],
+                "request_started_at_utc": [x.get("request_started_at_utc"), y.get("request_started_at_utc")],
                 "same_completion": same_completion,
                 "matched_fields": matches, "first_divergence_1_based": mismatches,
                 "decode_speedup": checked_rate(y, "decode_tokens_per_second") / checked_rate(x, "decode_tokens_per_second"),
                 "request_speedup": checked_rate(y, "request_tokens_per_second") / checked_rate(x, "request_tokens_per_second"),
                 "ttft_ratio": checked_rate(y, "ttft_seconds") / checked_rate(x, "ttft_seconds"),
+                "time_to_last_token_ratio": (y["completion_tokens"] / checked_rate(y, "request_tokens_per_second")) /
+                                            (x["completion_tokens"] / checked_rate(x, "request_tokens_per_second")),
             })
     if not pairs:
         raise ValueError("No paired requests")
@@ -118,11 +129,14 @@ def compare(left, right):
         return {"pairs": len(rows), "comparable_length_pairs": len(comparable),
                 "median_decode_speedup": median(p["decode_speedup"] for p in comparable) if comparable else None,
                 "median_request_speedup": median(p["request_speedup"] for p in comparable) if comparable else None,
-                "median_ttft_ratio": median(p["ttft_ratio"] for p in rows)}
+                "median_ttft_ratio": median(p["ttft_ratio"] for p in rows),
+                "median_time_to_last_token_ratio": median(p["time_to_last_token_ratio"] for p in comparable) if comparable else None}
 
     return {
         "control_variant": a["variant"], "candidate_variant": b["variant"],
         "operator_manifest": a["base"],
+        "process_state_at_first_request": process_states[0],
+        "process_state_is_operator_declared": True,
         "pairs": len(pairs), "exact_pairs": len(exact), "all_exact": len(exact) == len(pairs),
         "matched_pairs_by_field": {key: sum(p["matched_fields"][key] for p in pairs) for key in FIELDS},
         "performance_by_phase": {str(i): summarize([p for p in pairs if p["phase"] == i])
@@ -137,9 +151,10 @@ def main():
     parser.add_argument("control", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--require-exact", action="store_true", help="Return nonzero if any output differs")
+    parser.add_argument("--require-known-process-state", action="store_true", help="Reject unknown process-state declarations")
     args = parser.parse_args()
     a, b = (json.loads(path.read_text(encoding="utf-8-sig")) for path in (args.control, args.candidate))
-    report = compare(a, b)
+    report = compare(a, b, require_known_process_state=args.require_known_process_state)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 1 if args.require_exact and not report["all_exact"] else 0
 

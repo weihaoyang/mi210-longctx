@@ -65,7 +65,16 @@ RCCL). For cold passes, flush the cache only on a dedicated test server before
 each receipt and require observed cached_tokens == 0 on every stream.
 The first measured phase is called cold by the client; use
 `--require-cold-first` to reject nonzero or missing cache counts. Subsequent phases are replays, not guaranteed
-cache hits. Record actual engine/kernel revision in each variant when the
+cache hits. Empty KV is not equivalent to a fresh process. Historical atomic
+eight-request RCCL/XGMI comparisons matched all 32 cross-variant pairs but
+only 6/8 logprob/top-5 outputs on the cold self-repeat within each variant.
+Separate process-first requests (launch a new isolated process) from a
+warmed process with KV cleared. Use one-pass receipts (`--repeats 0`) for
+each distinct process state. Test A/A and B/B separately in each state before
+alternating A/B; capture the scheduler's actual groups in the server-side
+receipt because the client admission mode alone cannot demonstrate grouping.
+The process-state declaration is operator-supplied, not remote attestation.
+Record actual engine/kernel revision in each variant when the
 build itself changes, using an identical base and clearly declaring the diff.
 
 ## 3. Verify output and measure performance together
@@ -74,17 +83,19 @@ build itself changes, using an identical base and clearly declaring the diff.
 python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
   --model /path/to/tokenizer --archive workload.json --parallel 8 \
   --max-new-tokens 256 --atomic-admission --require-cold-first --trace-output \
+  --repeats 0 --process-state warmed-process \
   --manifest control.json > control-receipt.json
 # Switch ONLY the declared experimental factor in the isolated server.
 python -m mi210_longctx.dialogue_speed --base-url http://127.0.0.1:30000 \
   --model /path/to/tokenizer --archive workload.json --parallel 8 \
   --max-new-tokens 256 --atomic-admission --require-cold-first --trace-output \
+  --repeats 0 --process-state warmed-process \
   --manifest candidate.json > candidate-receipt.json
-python -m mi210_longctx.replay_compare control-receipt.json candidate-receipt.json --require-exact
+python -m mi210_longctx.replay_compare control-receipt.json candidate-receipt.json --require-exact --require-known-process-state
 ```
 
 The comparator rejects mismatched base manifests, input identities, concurrency,
-admission modes, phase counts and cache counts; normal terminal reasons are
+admission modes, phase counts, process-state declarations and cache counts; normal terminal reasons are
 required. It reports exact token IDs, logprobs and top-5 serialized-output
 digest agreement, and (with opt-in synthetic trace) first differing token
 position separately for each field. Prefix hashes are cumulative, not
@@ -92,7 +103,8 @@ cryptographic anonymity: do not publish traces or raw private dialogue.
 A matching serialization is not proof of bitwise tensor parity, nor a task
 quality metric. An output mismatch cannot become an exact match just because
 throughput is faster. Phase summaries separate TTFT and per-request decode
-and whole-request rate. Do not mix single-stream, per-stream, and aggregate
+and time to last token (TTLT) as well as whole-request rate. Client request-start
+UTC timestamps and first-frame token counts are captured separately. Do not mix single-stream, per-stream, and aggregate
 throughput; use the existing overlap rate for eight independent streams.
 For speedup comparison also require matching completion lengths and termination.
 Report the full distribution/negative results, not only best runs.
