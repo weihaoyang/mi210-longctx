@@ -166,6 +166,9 @@ currently proven. Keep upstream integration reproducible: freeze the complete
 base SGLang revision and prerequisite patches, build from a clean tree, and
 reproduce the receipt; these remain work items for this repository.
 
+For a source-backed breakdown of the verifier bottlenecks and the 100 token/s
+iteration budget, see [Near-window decode budget](NEAR_WINDOW_BUDGET.md).
+
 ## 5. CPU acceptance
 
 ```bash
