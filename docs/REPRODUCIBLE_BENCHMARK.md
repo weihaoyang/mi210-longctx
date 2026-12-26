@@ -201,3 +201,23 @@ output did not. Preserve the failed attempt as an explicit negative control.
 The build receipt does not establish that all other native extensions or the
 complete SGLang patch stack are independently reproducible. GPU correctness
 and performance remain separate gates.
+
+## 7. Model-free code-pair operator check
+
+After building the wide native libraries, expose **exactly one idle** gfx90a
+device and run:
+
+```bash
+ROCR_VISIBLE_DEVICES=GPU-REPLACE_WITH_EXCLUSIVE_UUID   python -m mi210_longctx.codepair_smoke --build-dir build/wide
+```
+
+The CPU oracle independently permutes the eight INT4 nibbles and checks the
+legacy and paired consumers, including all 128 position/value basis patterns,
+4,096 deterministic random words, and a negative control. The GPU fixture
+checks all 5,570,560 packed words, compares the original and paired down
+projection with identical split/prefetch/tiling options, and checks uniform
+columns against an analytical FP16 reference and seven-row zero padding. Only
+after parity does it alternate timing of the two projections and report
+conversion cost separately. No model weights are needed. CPU oracle tests
+prove the transformation logic, not the compiled HIP implementation; a new
+GPU run is still required before accepting or reporting any fresh speedup.
