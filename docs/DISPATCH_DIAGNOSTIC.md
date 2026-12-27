@@ -88,3 +88,20 @@ review remains mandatory; the second is output parity, not a dispatch
 attestation. Advance to larger context/concurrency only after both pass and
 unprofiled latency is separately measured. The independent single-card AWQ
 microbenchmark remains valid in its narrower scope.
+## Direct-launch raw CSV audit
+
+For short rocprofv3 kernel/HIP CSV files, the following independent parser hashes
+the same bytes it parses and verifies one exact direct hipLaunchKernel
+correlation per selected dispatch, all on the specified trace agent and PID:
+
+```bash
+python -m mi210_longctx.rocprof_csv kernel_trace.csv hip_api_trace.csv \
+  --pid <observed-pid> --agent "Agent 2" --symbol "<exact kernel symbol>"
+```
+
+Repeat the symbol option for each exact name. This is deliberately not a graph
+replay parser or scheduler/request/rank identity attestation. A hipGraphLaunch
+alone is rejected. Use the pinned standalone dispatch receipt for expected
+hashes and symbols; that raw trace contains 23 selected dispatches with 23
+unique direct launch correlations, split 8/8/7. The private raw CSV was audited
+again with this parser; no new GPU run or performance claim is implied.
