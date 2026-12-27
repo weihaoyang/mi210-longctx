@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-27",
+  "scope": "Model-free standalone single-MI210 diagnostic. Not integrated SGLang dispatch, TP2, or performance evidence.",
+  "environment": {
+    "gpu": "AMD Instinct MI210",
+    "arch": "gfx90a",
+    "rocm": "7.2.4",
+    "rocprofv3": "1.1.0",
+    "isolated_device": true,
+    "stable_idle_samples": 3,
+    "trace_options": [
+      "--hip-trace",
+      "--kernel-trace",
+      "-f",
+      "csv"
+    ],
+    "model_weights_used": false
+  },
+  "source": {
+    "prior_result": "awq-codepair-independent-gpu.json",
+    "smoke_sha256_lf": "9f2cbe054cf555799e92ac8462d52fa198fd8428c12cad562697313ac95e1741",
+    "libawq_codepair_so_sha256": "f14e25a6f665271cd94c82fdec425b30df6e69beeac00ab54785f7f5cbb12fb3",
+    "libwide_awq_stream_so_sha256": "272599b06008fbfbc11e155ff67b20e7e2e7f353a4e3d35014fc1a4e448e39b4"
+  },
+  "first_attempt": {
+    "exit_code": 1,
+    "reason": "Staged old smoke script lacked the previously committed positive-zero oracle correction; no claim from this run.",
+    "stale_smoke_sha256": "04e17363a32339e8432ba1a0ebbbd93bf104df200a0c565659830f54553fbad5",
+    "kernel_trace_sha256": "3e805f320b79677f4061eadd86f794984874280867bfe8ed17752591ffd3a70c",
+    "hip_trace_sha256": "49d17d02a394992717c07ff4a8e14646d21ab0d68c3f7d75d329a5b69547d7a5",
+    "resolution": "Fresh isolated copy corrected to exact previously pinned smoke SHA; native library hashes unchanged."
+  },
+  "profiled_run": {
+    "exit_code": 0,
+    "iterations": 1,
+    "mixed_pack_equal": true,
+    "uniform_reference_equal": true,
+    "mixed_fp16_equal": true,
+    "kernel_rows": 64,
+    "distinct_dispatch_agents": 1,
+    "target_dispatches": 23,
+    "target_distinct_dispatches": 23,
+    "target_hip_launch_correlations": 23,
+    "single_process": true,
+    "operations": [
+      {
+        "route": "control method 6 standalone",
+        "symbol": "void weight_stream<8704, 5120, 2, 2, 2, 1, true>(_Float16 __vector(8) const*, unsigned int const*, unsigned int const*, _Float16*)",
+        "count": 8,
+        "grid": [
+          40960,
+          1,
+          1
+        ],
+        "workgroup": [
+          256,
+          1,
+          1
+        ]
+      },
+      {
+        "route": "candidate paired standalone",
+        "symbol": "void weight_stream<8704, 5120, 2, 2, 2, 1, true, true>(_Float16 __vector(8) const*, unsigned int const*, unsigned int const*, _Float16*)",
+        "count": 8,
+        "grid": [
+          40960,
+          1,
+          1
+        ],
+        "workgroup": [
+          256,
+          1,
+          1
+        ]
+      },
+      {
+        "route": "pack layout",
+        "symbol": "pair_codes(unsigned int const*, unsigned int*)",
+        "count": 7,
+        "grid": [
+          5570560,
+          1,
+          1
+        ],
+        "workgroup": [
+          256,
+          1,
+          1
+        ]
+      }
+    ],
+    "raw_kernel_trace_sha256": "70f6ff458c415eaa4eb1a254f5d4b9a2582d8e80e6eef4e86a656125ed89e18b",
+    "raw_hip_trace_sha256": "e41f14785ce94b6a835c5d8a18f08746b046e5d609b654f7ab3a9062f014a0bc",
+    "raw_agent_info_sha256": "d00390a3ca856c86180ac5ede0c7fcb92d8c8f9d63260727a48812b1336bcd3e"
+  },
+  "interpretation": "Names and launch correlations distinguish the two standalone kernel variants in an actual trace; 7 pack operations include intentionally repeated smoke/packing measurements, not integrated layer-lifecycle evidence. Profiler samples excluded from speed results. Raw trace retained privately, not an externally independently verifiable attestation. Integrated per-rank request-time trace still required. Device was idle after exit."
+}
