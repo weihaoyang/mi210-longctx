@@ -105,3 +105,33 @@ alone is rejected. Use the pinned standalone dispatch receipt for expected
 hashes and symbols; that raw trace contains 23 selected dispatches with 23
 unique direct launch correlations, split 8/8/7. The private raw CSV was audited
 again with this parser; no new GPU run or performance claim is implied.
+
+## Capture identity before correlation
+
+CSV correlation IDs alone do not identify a capture: two files from unrelated
+process lifetimes can reuse the same IDs even when the HIP PID matches. A
+synthetic example joins correlation 10 from a HIP call at [80, 115] with a
+kernel at [95, 130]; replacing the HIP file with another capture's call at
+[1000, 1010] still passes an ID-only audit. These ranges illustrate the issue,
+not observed GPU timestamps. The direct-launch helper is intentionally scoped
+narrowly; its independent file digests do not establish common provenance.
+
+For each new isolated diagnostic, create a unique empty output directory per
+rank/capture, record the PID and process start ticks while it is alive, and
+bind the actual physical device UUID, effective flags, build, workload and
+request-phase markers to the captured artifacts. With rocprofv3 1.1.0, use the
+supported `--output-config`, `--hip-trace`, `--kernel-trace` and `--marker-trace`
+options when collecting the separate diagnostic trace; check the installed
+help before launching. See the [ROCm 7.2.4 configuration output documentation](https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/docs-7.2.4/how-to/using-rocprofv3.html#configuration-output).
+Retain the raw configuration, agent information, HIP, kernel and marker files
+and hash all of them immediately after collection. The raw configuration can
+contain environment variables and private paths: retain it privately and
+publish only reviewed non-sensitive fields and artifact digests.
+
+Check timestamp units and clock domains before comparing them. Within a verified
+common clock, an asynchronous dispatch may start before the HIP call returns;
+do not impose GPU-start >= host-return. If provenance, clock alignment, scheduler
+row counts or request-phase attribution cannot be established, the integrated
+route remains inconclusive. In particular, do not disable graph capture/replay
+to obtain a passing trace and characterize it as graph-enabled serving evidence.
+The earlier standalone direct-launch result remains a separate, narrower claim.
