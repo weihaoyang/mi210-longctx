@@ -224,3 +224,5 @@ after parity does it alternate timing of the two projections and report
 conversion cost separately. No model weights are needed. CPU oracle tests
 prove the transformation logic, not the compiled HIP implementation; a new
 GPU run is still required before accepting or reporting any fresh speedup.
+
+Before making a serving optimization claim, also follow the [untimed dispatch diagnostic](DISPATCH_DIAGNOSTIC.md): matching tokens do not prove the candidate kernel actually ran.
