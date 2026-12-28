@@ -230,3 +230,15 @@ prove the transformation logic, not the compiled HIP implementation; a new
 GPU run is still required before accepting or reporting any fresh speedup.
 
 Before making a serving optimization claim, also follow the [untimed dispatch diagnostic](DISPATCH_DIAGNOSTIC.md): matching tokens do not prove the candidate kernel actually ran.
+
+### Vary group scales and zero points
+
+Add `--heterogeneous-metadata` to the operator command to exercise all 16
+zero points and three dyadic scales across the 68 groups and 5,120 columns.
+The uniform-code seven-row fixture is checked against an independent CPU
+FP32 grouped dot sum converted to FP16; the mixed-code eight-row fixture
+compares both native kernels bit-for-bit. These checks are separate from the
+existing fixed-metadata timing loop. A guarded single-MI210 run passed all
+checks; the initial outer guard failed on PID inventory churn and was excluded
+before the successful repeat. See [receipt](../results/awq-codepair-heterogeneous-metadata.json).
+This is not integrated model or multi-rank parity.

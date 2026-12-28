@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-28",
+  "scope": "Synthetic single MI210 gfx90a projection correctness with group/column-dependent scales and zero points; no model weights or serving replay. Timings are for the pre-existing fixed-metadata mixed-code fixture, not the heterogeneous-metadata case.",
+  "environment": {
+    "rocm": "7.2.4",
+    "gpu": "AMD Instinct MI210 64GB",
+    "arch": "gfx90a",
+    "production_excluded": true,
+    "stable_idle_samples_per_launch": 3,
+    "post_run_idle_check": true
+  },
+  "source": {
+    "parent": "668a5ac8d94017201bb4c306610d41678fbf6574",
+    "oracle_sha256_raw": "9a636f1914e5f098e75bde51459403deaa713338c440cb45b53c984bddab6fc7",
+    "oracle_sha256_lf": "eb1b0aea8efaeb362d1bb52867fa651dc46ecacaea2663cf3f96495a618acad8",
+    "libawq_codepair_so_sha256": "f14e25a6f665271cd94c82fdec425b30df6e69beeac00ab54785f7f5cbb12fb3",
+    "libwide_awq_stream_so_sha256": "272599b06008fbfbc11e155ff67b20e7e2e7f353a4e3d35014fc1a4e448e39b4"
+  },
+  "fixture": {
+    "K": 8704,
+    "N": 5120,
+    "group_size": 128,
+    "groups": 68,
+    "columns": 5120,
+    "scales": [
+      0.0625,
+      0.125,
+      0.25
+    ],
+    "zero_points": [
+      0,
+      15
+    ],
+    "uniform_rows": 7,
+    "mixed_rows": 8,
+    "control": "launch_stream method 6",
+    "candidate": "mi210_awq_down_codes",
+    "reference": "CPU FP32 grouped dot sums with exact dyadic operands, converted to FP16; analytical exact zeros normalized to +0; baseline/candidate compared at all FP16 bits, padding checked."
+  },
+  "first_attempt": {
+    "guard_exit_code": 1,
+    "reason": "PID inventory changed during a monitoring snapshot. Complete operator log reported all checks true but the outer guard did not complete; excluded from accepted evidence and performance.",
+    "log_sha256": "70661cdb9d041b9415f0b229e410a4124966aff0054d006a3e87ab8191ed13c0"
+  },
+  "repeat": {
+    "guard_exit_code": 0,
+    "guard_change": "One retry of an inconsistent monitoring snapshot if child was still running; independent preflight and post-exit idle checks retained. No foreign process observed in accepted samples.",
+    "mixed_pack_equal": true,
+    "uniform_reference_equal": true,
+    "mixed_fp16_equal": true,
+    "heterogeneous_metadata_equal": true,
+    "iterations": 3,
+    "projection_median_ms": {
+      "control": 0.04800000041723251,
+      "candidate": 0.04320000112056732
+    },
+    "projection_samples_ms": {
+      "control": [
+        0.051201000809669495,
+        0.04800000041723251,
+        0.04800000041723251
+      ],
+      "candidate": [
+        0.04335999861359596,
+        0.04320000112056732,
+        0.04287999868392944
+      ]
+    },
+    "packing_samples_ms": [
+      0.05648000165820122,
+      0.053599998354911804,
+      0.05167999863624573,
+      0.05312100052833557,
+      0.05215999856591225
+    ],
+    "log_sha256": "253192d54c65720b72f71466ae49d6977f2c0d96706904cac8890ef83a0e32b5"
+  }
+}

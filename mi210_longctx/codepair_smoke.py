@@ -50,6 +50,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--build-dir", type=Path, default=Path(__file__).resolve().parents[1] / "build/wide")
     p.add_argument("--iterations", type=int, default=30)
+    p.add_argument("--heterogeneous-metadata", action="store_true",
+                   help="Also check group/column-dependent scales and zero points")
     args = p.parse_args()
     if args.iterations < 1:
         p.error("Iterations must be positive")
@@ -131,6 +133,23 @@ def main():
     expected[:, codes == 0] = 0
     if not torch.equal(output[:7].view(torch.int16), expected.view(torch.int16)):
         raise AssertionError("Uniform-column projection differs from analytical oracle")
+    if args.heterogeneous_metadata:
+        # Dyadic scales and integer zero points permit an independent FP32 reference.
+        groups = torch.arange(K // 128, device=device)[:, None]
+        columns = torch.arange(N, device=device)[None, :]
+        shift = (groups + columns) % 3
+        zeros = (3 * groups + columns) % 16
+        # Half encodings: 1/16, 1/8, 1/4 and 1024 + zero point.
+        scales_bits = 0x2c00 + shift * 0x0400
+        varied = (((0x6400 + zeros) << 16) | scales_bits).to(torch.int32)
+        varied_x, varied_out, _, _ = compare_projection(uniform, uniform_pair, varied, 7)
+        group_sums = varied_x.cpu().float().reshape(7, K // 128, 128).sum(dim=2)
+        effective_weights = (codes.cpu() - zeros.cpu()).float() * (2.0 ** (shift.cpu().float() - 4))
+        analytical = (group_sums @ effective_weights).to(torch.float16)
+        analytical[analytical == 0] = 0
+        if not torch.equal(varied_out[:7].cpu().view(torch.int16), analytical.view(torch.int16)):
+            raise AssertionError("Heterogeneous metadata differs from analytical oracle")
+        compare_projection(old, packed, varied, 8)
     del uniform, uniform_pair
 
     _, _, control, candidate = compare_projection(old, packed, metadata, 8)
@@ -154,7 +173,8 @@ def main():
             times[name].append(device_ms(op))
     print(json.dumps({"scope": "synthetic operator only, one gfx90a GPU", "weights_words": WORDS,
                       "mixed_pack_equal": True, "uniform_reference_equal": True,
-                      "mixed_fp16_equal": True, "iterations": args.iterations,
+                      "mixed_fp16_equal": True, "heterogeneous_metadata_equal": True if args.heterogeneous_metadata else None,
+                      "iterations": args.iterations,
                       "projection_median_ms": {k: median(v) for k, v in times.items()},
                       "projection_samples_ms": times,
                       "packing_samples_ms": [device_ms(lambda: check(pack_codes(old.data_ptr(), packed.data_ptr(), stream))) for _ in range(5)]}, indent=2))
