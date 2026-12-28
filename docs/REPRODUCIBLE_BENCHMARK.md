@@ -242,3 +242,23 @@ existing fixed-metadata timing loop. A guarded single-MI210 run passed all
 checks; the initial outer guard failed on PID inventory churn and was excluded
 before the successful repeat. See [receipt](../results/awq-codepair-heterogeneous-metadata.json).
 This is not integrated model or multi-rank parity.
+
+## 8. Fused gate/up operator functional reproduction
+
+After building the original projection/gate libraries with `scripts/build.sh`,
+run the additional check on one exclusive gfx90a device:
+
+```bash
+python -m mi210_longctx.gate8_smoke --library build/libgate8.so
+```
+
+It compares the three gate layout variants at 8 by 5,120 by 8,704,
+with varying group/side/column quantization metadata. The CPU calculation
+rounds gate and up independently to FP16 before evaluating SiLU times up.
+The archived library and a fresh isolated compilation of the public gate
+source both produced exact variant-to-variant FP16 bits and zero FP16 ULP
+error against the CPU reference (zero-sign-equivalent). Their binaries had
+different SHA-256 hashes, so this is functional, not bytewise, reproduction.
+The fixture uses uniform codes within each quantization group and therefore
+does not establish arbitrary within-group permutation correctness or any
+end-to-end speedup. [Run receipt](../results/awq-gate8-independent-gpu.json).

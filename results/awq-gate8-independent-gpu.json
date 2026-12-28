@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-28",
+  "scope": "Synthetic fused AWQ gate/up projection on one MI210, no model weights or latency claim.",
+  "environment": {
+    "rocm": "7.2.4",
+    "gpu": "AMD Instinct MI210 64GB",
+    "arch": "gfx90a",
+    "production_excluded": true,
+    "stable_idle_samples_per_launch": 3,
+    "guard_exit_codes": [
+      0,
+      0
+    ],
+    "post_run_idle_checks": true
+  },
+  "source": {
+    "parent": "1eedc9100d8511d33ddb7419b0ab0fd8f41aa4ef",
+    "oracle_sha256_raw": "2d69db328b335f3796d9a77add831e165b4bea653b53846d30bdb25d6682edaa",
+    "oracle_sha256_lf": "de2fa88f62b08a7710567be65671b76f80bd61b8f9ef7a4eb01e22b4f04a8396",
+    "gate8_hip_sha256": "5018baefb433af58c7c5fca6a1f9dddf8dadf7e0802fe890957b7bf6fa9f464d",
+    "layout_sha256": "b4951a0d4787126f30a8b359f7f30571fbf3b5c073e2e541abd9424ffa088598"
+  },
+  "fixture": {
+    "K": 5120,
+    "N": 8704,
+    "rows": 8,
+    "groups": 40,
+    "group_size": 128,
+    "logical_weights": "uniform within each group, varying by group, side and column; all 16 codes and zero points; three dyadic scales",
+    "reference": "CPU FP32 grouped projections rounded independently to FP16 before FP64 SiLU multiplication rounded to FP16; signed zeros treated as equal for ULP distance. Variant comparisons use exact FP16 bits.",
+    "limitation": "Uniform weights within groups cannot establish the activation lane permutation or arbitrary mixed-code correctness."
+  },
+  "archived_binary_sha256": "a66c9078f2736a2ca0a2ad0997b30fb178adb1da01ef6e312401341f46d91bdc",
+  "independent_rebuild": {
+    "command": "hipcc -O3 -fno-fast-math --offload-arch=gfx90a --shared -fPIC -DAWQ_INPUT_GATHER=1 gate8.hip -o libgate8.so",
+    "hip_version": "7.2.53211-97f5574fe2",
+    "sha256": "fe88f2b14abb4a4afafb6e85513167b57f21aca136b49b8b49fda28c6a37c256",
+    "matches_archived_binary": false,
+    "result": "Functional reproduction, not byte-identical."
+  },
+  "runs": [
+    {
+      "binary": "archived",
+      "log_sha256": "57ed4eb96699e3c825055d878ee8333458094fbe4c272135557ad0083640afe9",
+      "results": [
+        {
+          "variant": 0,
+          "max_fp16_ulp_from_cpu": 0,
+          "exact_variant_parity": true
+        },
+        {
+          "variant": 1,
+          "max_fp16_ulp_from_cpu": 0,
+          "exact_variant_parity": true
+        },
+        {
+          "variant": 2,
+          "max_fp16_ulp_from_cpu": 0,
+          "exact_variant_parity": true
+        }
+      ]
+    },
+    {
+      "binary": "independent_rebuild",
+      "log_sha256": "57ed4eb96699e3c825055d878ee8333458094fbe4c272135557ad0083640afe9",
+      "results": [
+        {
+          "variant": 0,
+          "max_fp16_ulp_from_cpu": 0,
+          "exact_variant_parity": true
+        },
+        {
+          "variant": 1,
+          "max_fp16_ulp_from_cpu": 0,
+          "exact_variant_parity": true
+        },
+        {
+          "variant": 2,
+          "max_fp16_ulp_from_cpu": 0,
+          "exact_variant_parity": true
+        }
+      ]
+    }
+  ]
+}
