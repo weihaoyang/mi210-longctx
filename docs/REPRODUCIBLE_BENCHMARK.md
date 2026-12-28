@@ -131,8 +131,12 @@ The comparator rejects mismatched base manifests, input identities, concurrency,
 admission modes, phase counts, process-state declarations and cache counts; normal terminal reasons are
 required. It reports exact token IDs, logprobs and top-5 serialized-output
 digest agreement, and (with opt-in synthetic trace) first differing token
-position separately for each field. Prefix hashes are cumulative, not
-cryptographic anonymity: do not publish traces or raw private dialogue.
+position separately for each field. Every provided trace must have valid
+digests and the declared number of token entries; two provided traces must
+agree with whole-output digest equality in both directions. This detects
+contradictory receipts, not a forged internally consistent receipt. Prefix
+hashes are cumulative, not cryptographic anonymity: do not publish traces
+or raw private dialogue.
 A matching serialization is not proof of bitwise tensor parity, nor a task
 quality metric. An output mismatch cannot become an exact match just because
 throughput is faster. Phase summaries separate TTFT and per-request decode

@@ -39,6 +39,20 @@ def first_divergence(left, right):
     return min(len(left), len(right)) + 1 if len(left) != len(right) else None
 
 
+def checked_trace(row):
+    trace = row.get("output_trace_sha256")
+    if trace is None:
+        return None
+    if not isinstance(trace, dict) or set(trace) != set(FIELDS):
+        raise ValueError("Invalid prefix digest fields")
+    for series in trace.values():
+        if not isinstance(series, list) or len(series) != row["completion_tokens"]:
+            raise ValueError("Incomplete prefix digest trace")
+        if not all(map(valid_digest, series)):
+            raise ValueError("Invalid prefix digests")
+    return trace
+
+
 def phases(receipt):
     rows = [receipt["cold"], *receipt["replays"]]
     for phase in rows:
@@ -90,20 +104,15 @@ def compare(left, right, *, require_known_process_state=False):
             if not all(valid_digest(h.get(k)) for h in hashes for k in FIELDS):
                 raise ValueError("Invalid output digests")
             matches = {k: hashes[0][k] == hashes[1][k] for k in FIELDS}
+            xt, yt = checked_trace(x), checked_trace(y)
+            paired_trace = xt is not None and yt is not None
             mismatches = {}
             for k in FIELDS:
+                diverged = first_divergence(xt[k], yt[k]) if paired_trace else None
+                if paired_trace and matches[k] != (diverged is None):
+                    raise ValueError("Output hash contradicts prefix trace")
                 if not matches[k]:
-                    xt, yt = x.get("output_trace_sha256"), y.get("output_trace_sha256")
-                    if xt is not None and yt is not None:
-                        if len(xt[k]) != x["completion_tokens"] or len(yt[k]) != y["completion_tokens"]:
-                            raise ValueError("Incomplete prefix digest trace")
-                        if not all(map(valid_digest, xt[k] + yt[k])):
-                            raise ValueError("Invalid prefix digests")
-                        mismatches[k] = first_divergence(xt[k], yt[k])
-                        if mismatches[k] is None:
-                            raise ValueError("Mismatch hash contradicts prefix trace")
-                    else:
-                        mismatches[k] = None
+                    mismatches[k] = diverged
             same_completion = (x["completion_tokens"] == y["completion_tokens"]
                                and x["finish_reason"] == y["finish_reason"])
             pairs.append({

@@ -138,6 +138,30 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid output digests"):
             compare(a, a)
 
+    def test_equal_output_hash_cannot_hide_contradictory_trace(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a, b = receipt(row, "a"), receipt(copy.deepcopy(row), "b")
+        b["cold"]["output_trace_sha256"]["token_ids"] = prefix_digests([3, 7, 5])
+        with self.assertRaisesRegex(ValueError, "Output hash contradicts"):
+            compare(a, b)
+
+    def test_different_output_hash_cannot_hide_identical_trace(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a, b = receipt(row, "a"), receipt(copy.deepcopy(row), "b")
+        b["cold"]["output_sha256"]["token_ids"] = digest([3, 7, 5])
+        with self.assertRaisesRegex(ValueError, "Output hash contradicts"):
+            compare(a, b)
+
+    def test_single_present_trace_must_be_valid(self):
+        row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        a, b = receipt(row, "a"), receipt(copy.deepcopy(row), "b")
+        del b["cold"]["output_trace_sha256"]
+        # The optional trace may be omitted, but a supplied one is validated.
+        self.assertTrue(compare(a, b)["all_exact"])
+        a["cold"]["output_trace_sha256"]["token_ids"].pop()
+        with self.assertRaisesRegex(ValueError, "Incomplete prefix"):
+            compare(a, b)
+
     def test_missing_extra_phase_rejected(self):
         row = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
         a = receipt(row, "a")
