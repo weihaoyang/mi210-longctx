@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-28",
+  "scope": "Reproduce original public build.sh and smoke.py on one MI210; no serving benchmark or claim that binaries match production.",
+  "parent": "5dffe926d8ebb7e6edabcb96eb6986f4a807bfc7",
+  "environment": {
+    "rocm": "7.2.4",
+    "gpu": "AMD Instinct MI210 64GB",
+    "arch": "gfx90a",
+    "production_excluded": true,
+    "stable_idle_samples": 3,
+    "guard_exit_code": 0,
+    "post_run_idle_check": true
+  },
+  "source_sha256": {
+    "native/gate8.hip": "5018baefb433af58c7c5fca6a1f9dddf8dadf7e0802fe890957b7bf6fa9f464d",
+    "native/projection8.hip": "779f04ab8d1306fe76cdad0f9e05cde4296084117ee2845367cab7ad87d01f50",
+    "scripts/build.sh": "58c1167227adad8174c8a191d6d793d8b3b8627761f03a742cf6fb4204bc590a",
+    "mi210_longctx/smoke.py": "459a853ccc792d063e5994ab32cb99dbbb2b4ccc313b4e8bbdd9c8dafcdb4d8a"
+  },
+  "build": {
+    "command": "HIPCC=/opt/rocm/bin/hipcc bash scripts/build.sh",
+    "exit_code": 0,
+    "gpu_visible": false,
+    "binary_sha256": {
+      "libgate8.so": "0931cd7965eddf2b6b77bdfc97d3a42d4d09d4e0ccbd3a9165daf1cfe27b3114",
+      "libprojection8.so": "e02d3c5445fd0e5cd424d90b434ff7b388b792d141e5f63dac808c678fd970c6"
+    },
+    "reproducibility": "Fresh functional build only; archived binaries and earlier relative-input gate build not claimed byte-identical."
+  },
+  "smoke": {
+    "command": "python -m mi210_longctx.smoke",
+    "exact_fp16_and_zero_padding": [
+      {
+        "rows": 6,
+        "splits": 1
+      },
+      {
+        "rows": 6,
+        "splits": 2
+      },
+      {
+        "rows": 7,
+        "splits": 1
+      },
+      {
+        "rows": 7,
+        "splits": 2
+      }
+    ],
+    "exit_code": 0
+  },
+  "gate": {
+    "command": "python -m mi210_longctx.gate8_smoke --library build/libgate8.so",
+    "results": [
+      {
+        "variant": 0,
+        "max_fp16_ulp_from_cpu": 0,
+        "exact_variant_parity": true
+      },
+      {
+        "variant": 1,
+        "max_fp16_ulp_from_cpu": 0,
+        "exact_variant_parity": true
+      },
+      {
+        "variant": 2,
+        "max_fp16_ulp_from_cpu": 0,
+        "exact_variant_parity": true
+      }
+    ],
+    "exit_code": 0
+  },
+  "log_sha256": "c40b416c6e88b035a792068483d155114e1e8fff8d5e5c2be22f0a0625ed9c38"
+}

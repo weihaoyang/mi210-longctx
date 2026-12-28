@@ -262,3 +262,10 @@ different SHA-256 hashes, so this is functional, not bytewise, reproduction.
 The fixture uses uniform codes within each quantization group and therefore
 does not establish arbitrary within-group permutation correctness or any
 end-to-end speedup. [Run receipt](../results/awq-gate8-independent-gpu.json).
+
+In a separate empty build directory, the unmodified public `scripts/build.sh`
+also compiled both original libraries. The original `smoke.py` passed all four
+6/7-row and 1/2-split checks, and the newly built gate library passed all three
+variants of the additional test. [Clean quick-start receipt](../results/public-quickstart-independent-gpu.json).
+These are standalone functional results; the full serving build and performance
+gate are separate.
