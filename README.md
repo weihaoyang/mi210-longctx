@@ -75,7 +75,7 @@ python -m mi210_longctx.dialogue_speed \
 
 For eight near-full-window streams, supply exactly eight distinct approved requests in a JSON array, a `requests` object, or JSONL. Set `--parallel 8 --min-input-tokens 250000` and check the reported input lengths and the available KV capacity. The default dispatch sends independent HTTP requests. `--atomic-admission` sends all eight to SGLang as one batch to study scheduling.
 
-The report separates time to first token (TTFT), decode rate after the first token-bearing SSE frame, and whole-request rate. The overlap rate counts each request's tokens only within the interval where all eight streams are decoding. Check `cached_tokens` to distinguish a cold request from a replay with prefix hits. For a cold A/B, clear the cache before each measured cold run. `--verify-output` hashes token IDs, logprobs, and top-5 outputs for comparison across runs. [Replay client](mi210_longctx/dialogue_speed.py)
+The report separates time to first token (TTFT), decode rate after the first token-bearing SSE frame, and whole-request rate. The overlap rate counts each request's tokens only within the interval where all eight streams are decoding. A normal nonempty response received in one frame (or tied receive timestamps) retains its hashes and client latency; its decode rate is null, not zero. Rate medians report measurable sample counts, and missing shared decode windows cannot pass the throughput gate. Check `cached_tokens` to distinguish a cold request from a replay with prefix hits. For a cold A/B, clear the cache before each measured cold run. `--verify-output` hashes token IDs, logprobs, and top-5 outputs for comparison across runs. [Replay client](mi210_longctx/dialogue_speed.py)
 
 ## Reproducible A/A and A/B protocol
 

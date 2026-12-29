@@ -66,6 +66,15 @@ def checked_rate(row, name):
     return value
 
 
+def decode_rate(row):
+    if row["decode_tokens_per_second"] is None:
+        span = row.get("decode_seconds")
+        if type(span) not in (int, float) or span != 0:
+            raise ValueError("Undefined decode rate requires a zero observed decode span")
+        return None
+    return checked_rate(row, "decode_tokens_per_second")
+
+
 def compare(left, right, *, require_known_process_state=False):
     """Match requests by ordered input identity, phase and slot; refuse confounds."""
     a, b = validate_manifest(left["manifest"]), validate_manifest(right["manifest"])
@@ -115,6 +124,7 @@ def compare(left, right, *, require_known_process_state=False):
                     mismatches[k] = diverged
             same_completion = (x["completion_tokens"] == y["completion_tokens"]
                                and x["finish_reason"] == y["finish_reason"])
+            x_rate, y_rate = decode_rate(x), decode_rate(y)
             pairs.append({
                 "phase": phase, "slot": slot, "cached_tokens": x["cached_tokens"],
                 "input_sha256": digests[slot],
@@ -123,7 +133,7 @@ def compare(left, right, *, require_known_process_state=False):
                 "request_started_at_utc": [x.get("request_started_at_utc"), y.get("request_started_at_utc")],
                 "same_completion": same_completion,
                 "matched_fields": matches, "first_divergence_1_based": mismatches,
-                "decode_speedup": checked_rate(y, "decode_tokens_per_second") / checked_rate(x, "decode_tokens_per_second"),
+                "decode_speedup": y_rate / x_rate if x_rate is not None and y_rate is not None else None,
                 "request_speedup": checked_rate(y, "request_tokens_per_second") / checked_rate(x, "request_tokens_per_second"),
                 "ttft_ratio": checked_rate(y, "ttft_seconds") / checked_rate(x, "ttft_seconds"),
                 "time_to_last_token_ratio": (y["completion_tokens"] / checked_rate(y, "request_tokens_per_second")) /
@@ -135,8 +145,10 @@ def compare(left, right, *, require_known_process_state=False):
 
     def summarize(rows):
         comparable = [p for p in rows if p["same_completion"]]
+        decode = [p["decode_speedup"] for p in comparable if p["decode_speedup"] is not None]
         return {"pairs": len(rows), "comparable_length_pairs": len(comparable),
-                "median_decode_speedup": median(p["decode_speedup"] for p in comparable) if comparable else None,
+                "comparable_decode_pairs": len(decode),
+                "median_decode_speedup": median(decode) if decode else None,
                 "median_request_speedup": median(p["request_speedup"] for p in comparable) if comparable else None,
                 "median_ttft_ratio": median(p["ttft_ratio"] for p in rows),
                 "median_time_to_last_token_ratio": median(p["time_to_last_token_ratio"] for p in comparable) if comparable else None}

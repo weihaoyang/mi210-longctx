@@ -60,6 +60,15 @@ class ReplayEvidenceTest(unittest.TestCase):
         batch["overlap_decode_tokens_per_second"][4] = 80 / batch["overlap_seconds"]
         self.assertFalse(check(*self.current, *self.reference)["pass"])
 
+    def test_single_frame_preserves_parity_but_cannot_pass_speed_gate(self):
+        row = self.current[0]["cold"]
+        row.update(first_frame_tokens=row["completion_tokens"], token_frames=1,
+                   decode_seconds=0, decode_tokens_per_second=None)
+        report = check(*self.current, *self.reference)
+        self.assertTrue(report["single"]["parity"])
+        self.assertFalse(report["pass"])
+        self.assertEqual(report["single"]["cold"], [])
+
     def test_a_missing_shared_window_fails(self):
         self.current[1]["replays"][0].update(
             overlap_tokens=[], overlap_seconds=0, overlap_decode_tokens_per_second=[]

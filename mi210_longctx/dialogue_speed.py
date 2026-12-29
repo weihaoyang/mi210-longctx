@@ -88,8 +88,8 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False, tr
             raise ValueError("Missing completion or the server reported a different input length")
         if not completed_normally(completion.get("finish_reason")):
             raise ValueError("The request has not completed normally (no successful terminal reason)")
-        if len(token_frames) < 2 or token_frames[-1][0] <= token_frames[0][0]:
-            raise ValueError("Need more than one token-bearing frame to measure decode speed")
+        if not token_frames:
+            raise ValueError("No output tokens in the completed replay")
         first, first_count = token_frames[0]
         last, count = token_frames[-1]
         decode_seconds = last - first
@@ -103,7 +103,7 @@ def stream_requests(base_url, inputs, limit, timeout, *, verify_output=False, tr
             "ttft_seconds": first - start,
             "time_to_last_token_seconds": last - start,
             "decode_seconds": decode_seconds,
-            "decode_tokens_per_second": (count - first_count) / decode_seconds,
+            "decode_tokens_per_second": (count - first_count) / decode_seconds if decode_seconds > 0 else None,
             "request_tokens_per_second": count / (last - start),
             "spec_accept_length": completion.get("spec_accept_length"),
             "finish_reason": completion.get("finish_reason"),
@@ -185,13 +185,15 @@ def measure(base_url, model, archive, limit, repeats, timeout, *,
         if index == 0 and require_cold_first:
             require_uncached([row])
         rows.append(dict(repetition=index, **row))
+    rates = [row["decode_tokens_per_second"] for row in rows[1:] if row["decode_tokens_per_second"] is not None]
     return {
         "input_sha256": input_digest(ids),
         "prompt_tokens": len(ids),
         "max_new_tokens": limit,
         "cold": rows[0],
         "replays": rows[1:],
-        "replay_median_decode_tokens_per_second": median(x["decode_tokens_per_second"] for x in rows[1:]) if repeats else None,
+        "replay_decode_rate_samples": len(rates),
+        "replay_median_decode_tokens_per_second": median(rates) if rates else None,
     }
 
 

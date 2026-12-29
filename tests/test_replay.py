@@ -1,8 +1,10 @@
 import copy
 import json
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
-from mi210_longctx.dialogue_speed import digest, prefix_digests, stream_requests
+from mi210_longctx.dialogue_speed import digest, prefix_digests, stream_requests, overlap_token_counts, measure
 from mi210_longctx.replay_compare import compare, first_divergence
 
 
@@ -84,6 +86,55 @@ class ReplayTests(unittest.TestCase):
         self.assertTrue(result["results"][0]["matched_fields"]["token_ids"])
         self.assertEqual(result["results"][0]["first_divergence_1_based"]["logprobs"], 2)
         self.assertFalse(result["all_exact"])
+
+    def test_single_frame_preserves_parity_and_end_to_end_latency(self):
+        a = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        b = replay([event([3, 4, 5], 3, {"type": "length"}), b"data: [DONE]\n"])[0]
+        self.assertEqual(b["token_frames"], 1)
+        self.assertEqual(b["ttft_seconds"], b["time_to_last_token_seconds"])
+        self.assertEqual(b["completion_tokens"], 3)
+        self.assertIsNone(b["decode_tokens_per_second"])
+        result = compare(receipt(a, "a"), receipt(b, "b"))
+        self.assertTrue(result["all_exact"])
+        self.assertEqual(result["performance_all_phases"]["pairs"], 2)
+        self.assertEqual(result["performance_all_phases"]["comparable_decode_pairs"], 0)
+        self.assertIsNone(result["performance_all_phases"]["median_decode_speedup"])
+        self.assertIsNotNone(result["performance_all_phases"]["median_time_to_last_token_ratio"])
+
+    def test_replay_median_keeps_denominator_and_all_rows(self):
+        a = replay([event([3], 1), event([4, 5], 3, {"type": "length"})])[0]
+        b = replay([event([3, 4, 5], 3, {"type": "length"})])[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "input.json"
+            archive.write_text(json.dumps({"input_ids": [100, 101]}))
+            with patch("mi210_longctx.dialogue_speed.stream", side_effect=[a, b, a]):
+                report = measure("http://test.invalid", "unused", archive, 3, 2, 1)
+        self.assertEqual(len(report["replays"]), 2)
+        self.assertEqual(report["replay_decode_rate_samples"], 1)
+        self.assertEqual(report["replay_median_decode_tokens_per_second"], a["decode_tokens_per_second"])
+        r = compare(receipt(a, "a"), {**receipt(b, "b"), "replays": [a]})
+        self.assertEqual(r["performance_all_phases"]["pairs"], 2)
+        self.assertEqual(r["performance_all_phases"]["comparable_decode_pairs"], 1)
+        self.assertEqual(r["performance_all_phases"]["median_decode_speedup"], 1)
+
+    def test_tied_frames_and_mixed_batch(self):
+        packets = [event([3], 1, index=0), event([7, 8, 9], 3, {"type": "length"}, index=1),
+                   event([4, 5], 3, {"type": "length"}, index=0), b"data: [DONE]\n"]
+        with patch("mi210_longctx.dialogue_speed.urlopen", return_value=FakeResponse(packets)), \
+             patch("mi210_longctx.dialogue_speed.perf_counter", side_effect=[0, 1, 1, 1, 2]):
+            rows, frames = stream_requests("http://test.invalid", [[1, 2], [3, 4]], 3, 1, verify_output=True)
+        self.assertEqual([r["token_frames"] for r in rows], [2, 1])
+        self.assertEqual([r["decode_tokens_per_second"] for r in rows], [None, None])
+        self.assertEqual(overlap_token_counts(frames), (0, []))
+
+    def test_one_frame_without_terminal_fails(self):
+        for reason in (None, {"type": "abort"}):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, "successful terminal"):
+                replay([event([3, 4, 5], 3, reason), b"data: [DONE]\n"])
+
+    def test_zero_token_completion_fails_frozen_replay_contract(self):
+        with self.assertRaisesRegex(ValueError, "No output tokens"):
+            replay([event([], 0, {"type": "stop"}), b"data: [DONE]\n"])
 
     def test_done_is_not_success(self):
         with self.assertRaisesRegex(ValueError, "successful terminal"):

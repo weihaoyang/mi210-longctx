@@ -75,7 +75,7 @@ python -m mi210_longctx.dialogue_speed \
 
 测八路近满窗时，提供恰好八条不同且获准回放的请求。支持 JSON 数组、含 `requests` 数组的对象及 JSONL。加上 `--parallel 8 --min-input-tokens 250000`，核对报告中的每路实际输入长度和服务可用的 KV 容量。默认每路发独立 HTTP 请求，`--atomic-admission` 则把八路合在一次请求里入队，用于诊断调度。
 
-报告给出首 token 延迟、从首个含 token 的 SSE 帧之后计算的解码速率，以及计入等待首 token 的整请求速率。八路重叠速率只计入八路都在解码期间各自收到的 token。以 `cached_tokens` 判断实际前缀命中，并在冷缓存 A/B 的每次冷测前清理缓存。`--verify-output` 会为 token ID、logprob 和 top-5 输出生成哈希，供跨次对照。[回放客户端](mi210_longctx/dialogue_speed.py)
+报告给出首 token 延迟、从首个含 token 的 SSE 帧之后计算的解码速率，以及计入等待首 token 的整请求速率。八路重叠速率只计入八路都在解码期间各自收到的 token。正常结束的非空响应若只收到一帧或接收时间戳相同，仍保留输出哈希和客户端延迟，解码速率为空而非零；解码中位数标明有效样本数，缺少共享解码窗口不得通过吞吐门槛。以 `cached_tokens` 判断实际前缀命中，并在冷缓存 A/B 的每次冷测前清理缓存。`--verify-output` 会为 token ID、logprob 和 top-5 输出生成哈希，供跨次对照。[回放客户端](mi210_longctx/dialogue_speed.py)
 
 ## 参与贡献
 

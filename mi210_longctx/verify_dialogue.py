@@ -41,11 +41,14 @@ def check_request(row, limit, cold):
     require(type(cached) is int and 0 <= cached <= prompt
             and (cached == 0 if cold else cached > 0), "Cache metadata does not match the phase")
     require(completed_normally(reason), "A request did not complete normally")
-    require(type(first) is int and type(completion) is int and 0 < first < completion <= limit,
+    require(type(first) is int and type(completion) is int and 0 < first <= completion <= limit,
             "Invalid first-frame or completion token count")
-    require(type(frames) is int and 2 <= frames <= 1 + completion - first, "Invalid token-frame count")
-    require(number(seconds) and seconds > 0 and number(rate)
-            and isclose(rate, (completion - first) / seconds), "Inconsistent request rate")
+    require(type(frames) is int and 1 <= frames <= 1 + completion - first
+            and (frames == 1) == (first == completion), "Invalid token-frame count")
+    require(number(seconds) and seconds >= 0
+            and ((seconds == 0 and rate is None) or
+                 (seconds > 0 and frames > 1 and number(rate)
+                  and isclose(rate, (completion - first) / seconds))), "Inconsistent request rate")
     require(isinstance(hashes, dict) and hashes.keys() == OUTPUT_FIELDS
             and all(map(digest, hashes.values())), "Missing output fingerprints")
     return prompt, completion, reason, hashes
@@ -96,7 +99,11 @@ def read_scope(receipt, parallel, minimum_replays):
         if fingerprints is None:
             fingerprints = actual
         require(fingerprints == actual, "Output tokens, logprobs, top-5 or finish metadata changed between phases")
-        rates = [phase["decode_tokens_per_second"]] if parallel == 1 else batch_rates(phase, requests)
+        if parallel == 1:
+            rate = phase["decode_tokens_per_second"]
+            rates = [] if rate is None else [rate]
+        else:
+            rates = batch_rates(phase, requests)
         phase_rates.append(rates)
     return (inputs, limit, receipt.get("admission"), fingerprints), phase_rates
 
