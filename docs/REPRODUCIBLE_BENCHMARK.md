@@ -176,10 +176,15 @@ iteration budget, see [Near-window decode budget](NEAR_WINDOW_BUDGET.md).
 ## 5. CPU acceptance
 
 ```bash
+pytest -q
+python scripts/verify_receipts.py
 python -m unittest discover -s tests -v
 ```
 
-The tests include a real localhost HTTP SSE fixture, A/B CLI success/failure,
+`verify_receipts.py` (or `python -m mi210_longctx.verify_receipts`) audits all
+checked-in receipts, README/table numeric claims, SHA-256 provenance pins,
+short-streaming null-decode-rate invariants, and CPU AWQ gate/code-pair layout
+references in under two seconds on a CPU laptop. The tests also include a real localhost HTTP SSE fixture, A/B CLI success/failure,
 cumulative/delta frames, premature DONE, aborts, missing batch completion,
 rewritten prefix, changed cache/input/manifest, and synthetic exact length.
 They validate evidence collection, not GPU performance. Build and GPU tests
